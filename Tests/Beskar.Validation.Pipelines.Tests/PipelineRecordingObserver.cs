@@ -9,9 +9,12 @@ public sealed class PipelineRecordingObserver : IValidationObserver
 
    public string? LastFirstCode { get; private set; }
 
+   public bool LastWasTruncated { get; private set; }
+
    public void OnValidationFailed(string modelName, ReadOnlySpan<ValidationError> errors, bool isTruncated)
    {
       CallCount++;
       LastFirstCode = errors.Length > 0 ? errors[0].Code : null;
+      LastWasTruncated = isTruncated;
    }
 }

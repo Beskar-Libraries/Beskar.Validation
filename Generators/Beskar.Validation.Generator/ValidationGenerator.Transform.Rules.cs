@@ -1119,10 +1119,15 @@ public sealed partial class ValidationGenerator
             UnwrapNullableOnly(elemType!, out _, out var unwrappedRangeElem);
 
             if (!ValidateBoundLiteral(arg1, unwrappedRangeElem, elemCategory, out var iMin, out var iMinDbl, out var itemIsFloat)
-               || !ValidateBoundLiteral(arg2, unwrappedRangeElem, elemCategory, out var iMax, out var iMaxDbl, out _)
-               || (itemIsFloat ? (iMinDbl > iMaxDbl) : (iMin > iMax)))
+               || !ValidateBoundLiteral(arg2, unwrappedRangeElem, elemCategory, out var iMax, out var iMaxDbl, out _))
             {
                diagnostics.Add(DiagnosticIdInvalidBoundLiteral, loc, arg1 + " / " + arg2, shortAttrName, memberSymbol.Name, unwrappedRangeElem.ToDisplayString());
+               return null;
+            }
+
+            if (itemIsFloat ? (iMinDbl > iMaxDbl) : (iMin > iMax))
+            {
+               diagnostics.Add(DiagnosticIdInvalidRuleConfig, loc, shortAttrName, memberSymbol.Name, "Min bound cannot exceed Max bound.");
                return null;
             }
 
@@ -1274,6 +1279,7 @@ public sealed partial class ValidationGenerator
          }
 
          var refs = new List<CrossFieldMemberRefSpec>(propArgs.Length);
+         var seenNames = new HashSet<string>(StringComparer.Ordinal);
          var valid = true;
 
          for (var j = 0; j < propArgs.Length; j++)
@@ -1283,6 +1289,13 @@ public sealed partial class ValidationGenerator
             if (string.IsNullOrEmpty(propName) || !memberLookup.TryGetValue(propName!, out var sym))
             {
                diagnostics.Add(DiagnosticIdInvalidCrossFieldGroup, loc, shortName, typeSymbol.Name, $"Property '{propName}' was not found.");
+               valid = false;
+               break;
+            }
+
+            if (!seenNames.Add(sym.Name))
+            {
+               diagnostics.Add(DiagnosticIdInvalidCrossFieldGroup, loc, shortName, typeSymbol.Name, $"Duplicate property '{sym.Name}'.");
                valid = false;
                break;
             }
