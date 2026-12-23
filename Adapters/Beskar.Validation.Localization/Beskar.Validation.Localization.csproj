@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <Title>Beskar.Validation.Localization</Title>
+      <Description>Zero-reflection Beskar.Localization adapter for Beskar.Validation providing compiled JSON/PO catalogs, CLDR TR35 plurals, ICU MessageFormat, localized field names, ambient locale resolution, and per-tenant runtime overrides.</Description>
+      <IsPackable>true</IsPackable>
+      <GenerateDocumentationFile>true</GenerateDocumentationFile>
+      <IsAotCompatible>true</IsAotCompatible>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\Core\Beskar.Validation.Contracts\Beskar.Validation.Contracts.csproj" />
+      <ProjectReference Include="..\..\Core\Beskar.Validation\Beskar.Validation.csproj" PrivateAssets="none" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Localization.Contracts" />
+      <PackageReference Include="Beskar.Memory" />
+   </ItemGroup>
+
+</Project>
