@@ -128,6 +128,7 @@ public sealed partial class ValidationGenerator
       }
 
       byte defaultFailureMode = 0;
+      var hasExplicitDefaultFailureMode = false;
       var autoValidateNested = true;
       var registerInDi = true;
       var useJsonPropertyNames = false;
@@ -139,6 +140,7 @@ public sealed partial class ValidationGenerator
          if (string.Equals(arg.Key, "DefaultFailureMode", StringComparison.Ordinal) && arg.Value.Value is byte fm)
          {
             defaultFailureMode = fm;
+            hasExplicitDefaultFailureMode = true;
          }
          else if (string.Equals(arg.Key, "AutoValidateNested", StringComparison.Ordinal) && arg.Value.Value is bool avn)
          {
@@ -159,12 +161,16 @@ public sealed partial class ValidationGenerator
       var typeParams = FormatTypeParameters(typeSymbol);
       var fullTypeName = typeSymbol.ToDisplayString(FullyQualifiedFormat);
       var isPublic = IsEffectivelyPublic(typeSymbol);
+      var isAccessibleInternal = IsEffectivelyAccessibleInternal(typeSymbol, typeSymbol.ContainingAssembly);
       var isOpenGeneric = typeSymbol.IsGenericType || ContainsTypeParameter(typeSymbol);
       var ns = typeSymbol.ContainingNamespace is { IsGlobalNamespace: false } cns
-         ? cns.ToDisplayString()
+         ? EscapeNamespace(cns)
          : null;
 
       var hasValidatedBase = false;
+      var baseHasOverridableValidate = false;
+      var baseDeclaresInstanceValidate = false;
+      INamedTypeSymbol? validatedBaseSymbol = null;
       string? validatedBaseFullName = null;
 
       if (typeSymbol.TypeKind == TypeKind.Class && typeSymbol.BaseType is { SpecialType: SpecialType.None } baseType)
@@ -173,11 +179,14 @@ public sealed partial class ValidationGenerator
 
          while (current is not null && current.SpecialType == SpecialType.None)
          {
-            if (HasAttribute(current, ValidateAttributeMetadata)
-               || ImplementsInterface(current, InterfacesNs + "IStaticValidatable`1"))
+            var baseHasValidateAttr = HasAttribute(current, ValidateAttributeMetadata);
+
+            if (baseHasValidateAttr || ImplementsInterface(current, InterfacesNs + "IStaticValidatable`1"))
             {
                hasValidatedBase = true;
+               validatedBaseSymbol = current;
                validatedBaseFullName = current.ToDisplayString(FullyQualifiedFormat);
+               InspectBaseInstanceValidate(current, baseHasValidateAttr, out baseHasOverridableValidate, out baseDeclaresInstanceValidate);
                break;
             }
 
@@ -185,7 +194,8 @@ public sealed partial class ValidationGenerator
          }
       }
 
-      var implementsCustom = ImplementsInterface(typeSymbol, CustomValidatableMetadata);
+      var baseHandlesCustom = validatedBaseSymbol is not null && ImplementsInterface(validatedBaseSymbol, CustomValidatableMetadata);
+      var implementsCustom = !baseHandlesCustom && ImplementsInterface(typeSymbol, CustomValidatableMetadata);
       var primaryCtorParams = CollectPrimaryConstructorParams(typeSymbol);
       var candidateSymbols = CollectCandidateMembers(typeSymbol, hasValidatedBase);
       var memberLookup = BuildMemberLookup(typeSymbol);
@@ -217,7 +227,7 @@ public sealed partial class ValidationGenerator
          }
       }
 
-      var crossFieldGroups = AnalyzeCrossFieldGroups(typeSymbol, memberLookup, diagnostics, ct);
+      var crossFieldGroups = AnalyzeCrossFieldGroups(typeSymbol, primaryCtorParams, memberLookup, useJsonPropertyNames, diagnostics, ct);
       var typeCustomRules = AnalyzeTypeCustomRules(typeSymbol, diagnostics, ct);
 
       var sortedUsings = new List<string>(requiredUsings);
@@ -235,11 +245,14 @@ public sealed partial class ValidationGenerator
          IsAbstract: typeSymbol.IsAbstract,
          IsPublic: isPublic,
          IsOpenGeneric: isOpenGeneric,
-         RegisterInDi: registerInDi,
+         RegisterInDi: registerInDi && isAccessibleInternal,
          ImplementsCustomValidatable: implementsCustom,
          HasValidatedBaseType: hasValidatedBase,
+         BaseHasOverridableValidate: baseHasOverridableValidate,
+         BaseDeclaresInstanceValidate: baseDeclaresInstanceValidate,
          ValidatedBaseFullTypeName: validatedBaseFullName,
          DefaultFailureMode: defaultFailureMode,
+         HasExplicitDefaultFailureMode: hasExplicitDefaultFailureMode,
          ContainingTypes: new SequenceArray<ContainingTypeSpec>(containingTypes),
          RequiredUsingNamespaces: new SequenceArray<string>(sortedUsings.ToArray()),
          Members: new SequenceArray<ValidatedMemberSpec>(members.ToArray()),
@@ -373,6 +386,109 @@ public sealed partial class ValidationGenerator
       return symbol.DeclaredAccessibility is Accessibility.Public or Accessibility.NotApplicable;
    }
 
+   private static bool IsEffectivelyAccessibleInternal(ITypeSymbol symbol, IAssemblySymbol currentAssembly)
+   {
+      if (symbol is IArrayTypeSymbol arr)
+      {
+         return IsEffectivelyAccessibleInternal(arr.ElementType, currentAssembly);
+      }
+
+      if (symbol is INamedTypeSymbol named)
+      {
+         var current = named;
+
+         while (current is not null)
+         {
+            if (current.TypeKind == TypeKind.Error || current.IsFileLocal)
+            {
+               return false;
+            }
+
+            var accessible = current.DeclaredAccessibility switch
+            {
+               Accessibility.Public => true,
+               Accessibility.Internal or Accessibility.ProtectedOrInternal =>
+                  SymbolEqualityComparer.Default.Equals(current.ContainingAssembly, currentAssembly)
+                  || current.ContainingAssembly.GivesAccessTo(currentAssembly),
+               _ => false
+            };
+
+            if (!accessible)
+            {
+               return false;
+            }
+
+            for (var i = 0; i < current.TypeArguments.Length; i++)
+            {
+               if (!IsEffectivelyAccessibleInternal(current.TypeArguments[i], currentAssembly))
+               {
+                  return false;
+               }
+            }
+
+            current = current.ContainingType;
+         }
+
+         return true;
+      }
+
+      return symbol.DeclaredAccessibility is Accessibility.Public or Accessibility.NotApplicable;
+   }
+
+   private static void InspectBaseInstanceValidate(
+      INamedTypeSymbol baseSymbol,
+      bool baseHasValidateAttr,
+      out bool hasOverridableValidate,
+      out bool declaresInstanceValidate)
+   {
+      if (baseHasValidateAttr && !baseSymbol.IsSealed)
+      {
+         hasOverridableValidate = true;
+         declaresInstanceValidate = true;
+         return;
+      }
+
+      var current = baseSymbol;
+
+      while (current is not null && current.SpecialType == SpecialType.None)
+      {
+         var members = current.GetMembers("Validate");
+
+         for (var i = 0; i < members.Length; i++)
+         {
+            if (members[i] is IMethodSymbol { IsStatic: false, ReturnsVoid: true, Parameters.Length: 1 } method
+               && method.ExplicitInterfaceImplementations.Length == 0
+               && method.Parameters[0].RefKind == RefKind.Ref
+               && method.Parameters[0].Type is INamedTypeSymbol paramType
+               && HasMetadataName(paramType, ValidationContextMetadata))
+            {
+               declaresInstanceValidate = true;
+               hasOverridableValidate = (method.IsVirtual || method.IsOverride || method.IsAbstract) && !method.IsSealed;
+               return;
+            }
+         }
+
+         current = current.BaseType;
+      }
+
+      declaresInstanceValidate = false;
+      hasOverridableValidate = false;
+   }
+
+   private static string EscapeNamespace(INamespaceSymbol ns)
+   {
+      var parts = new Stack<string>();
+      var current = ns;
+
+      while (current is not null && !current.IsGlobalNamespace)
+      {
+         parts.Push(EscapeIdentifier(current.Name));
+         current = current.ContainingNamespace;
+      }
+
+      return string.Join(".", parts);
+   }
+
    private static ContainingTypeSpec[] BuildContainingTypes(INamedTypeSymbol typeSymbol)
    {
       if (typeSymbol.ContainingType is null)
@@ -435,7 +551,7 @@ public sealed partial class ValidationGenerator
             sb.Append(", ");
          }
 
-         sb.Append(symbol.TypeParameters[i].Name);
+         sb.Append(EscapeIdentifier(symbol.TypeParameters[i].Name));
       }
 
       sb.Append('>');
@@ -460,8 +576,20 @@ public sealed partial class ValidationGenerator
 
       if (symbol.ContainingNamespace is { IsGlobalNamespace: false } ns)
       {
-         sb.Append(ns.ToDisplayString());
-         sb.Append('.');
+         var nsParts = new Stack<string>();
+         var curNs = ns;
+
+         while (curNs is not null && !curNs.IsGlobalNamespace)
+         {
+            nsParts.Push(curNs.Name);
+            curNs = curNs.ContainingNamespace;
+         }
+
+         while (nsParts.Count > 0)
+         {
+            sb.Append(nsParts.Pop());
+            sb.Append('.');
+         }
       }
 
       var stack = new Stack<INamedTypeSymbol>();
@@ -489,7 +617,7 @@ public sealed partial class ValidationGenerator
 
          if (item.TypeParameters.Length > 0)
          {
-            sb.Append('_');
+            sb.Append('-');
             sb.Append(item.TypeParameters.Length.ToString(CultureInfo.InvariantCulture));
          }
       }
@@ -640,7 +768,7 @@ public sealed partial class ValidationGenerator
          {
             var member = members[i];
 
-            if (member.IsImplicitlyDeclared)
+            if (member.IsStatic || member.IsImplicitlyDeclared)
             {
                continue;
             }

@@ -45,8 +45,10 @@ internal sealed partial class TypeValidatorRenderer
       int memberIndex)
    {
       var rules = member.Rules.Array;
-      ValidationRuleSpec? explicitDisallowNull = null;
+      var explicitDisallowNullRules = new List<ValidationRuleSpec>();
+      var equalityRules = new List<ValidationRuleSpec>();
       var hasUnconditionalRequired = false;
+      var hasUnconditionalDisallowNull = false;
 
       for (var i = 0; i < rules.Length; i++)
       {
@@ -70,31 +72,80 @@ internal sealed partial class TypeValidatorRenderer
          }
          else if (r.Kind is ValidationRuleKindSpec.DisallowExplicitNull or ValidationRuleKindSpec.NotNull)
          {
-            explicitDisallowNull = r;
+            explicitDisallowNullRules.Add(r);
+
+            if (string.IsNullOrEmpty(r.RuleSet)
+               && !r.WhenCondition.HasValue
+               && !r.UnlessCondition.HasValue)
+            {
+               hasUnconditionalDisallowNull = true;
+            }
+         }
+         else if (r.Kind is ValidationRuleKindSpec.EqualToProperty or ValidationRuleKindSpec.NotEqualToProperty)
+         {
+            equalityRules.Add(r);
          }
       }
+
+      var needsImplicitNonNullableNullCheck = !hasUnconditionalRequired
+         && !hasUnconditionalDisallowNull
+         && !member.AllowExplicitNull
+         && member.NullableKind is NullableKindSpec.NonNullableValue or NullableKindSpec.NonNullableRef;
 
       writer.WriteLineInterpolated($"if (!context.ShouldStopMember && {rawVar}.IsNull)");
       writer.OpenBody();
 
-      if (explicitDisallowNull.HasValue)
+      if (explicitDisallowNullRules.Count > 0)
       {
-         var r = explicitDisallowNull.Value;
-         OpenRuleGuards(ref writer, in r);
-         EmitAddError(
-            ref writer,
-            displayEsc,
-            r.Code ?? "validation.patch.null_not_allowed",
-            r.Message ?? $"{member.DisplayName} cannot be explicitly null.",
-            r.Severity,
-            r.RuleSet,
-            "\"null\"",
-            member.IsSensitive);
-         CloseRuleGuards(ref writer, in r);
+         var nullHandledVar = $"__nullHandled{memberIndex.ToString(CultureInfo.InvariantCulture)}";
+
+         if (needsImplicitNonNullableNullCheck)
+         {
+            writer.WriteLineInterpolated($"var {nullHandledVar} = false;");
+         }
+
+         for (var i = 0; i < explicitDisallowNullRules.Count; i++)
+         {
+            var r = explicitDisallowNullRules[i];
+            writer.WriteLine("if (!context.ShouldStopMember)");
+            writer.OpenBody();
+            OpenRuleGuards(ref writer, in r);
+            EmitAddError(
+               ref writer,
+               displayEsc,
+               r.Code ?? "validation.patch.null_not_allowed",
+               r.Message ?? $"{member.DisplayName} cannot be explicitly null.",
+               r.Severity,
+               r.RuleSet,
+               "\"null\"",
+               member.IsSensitive);
+
+            if (needsImplicitNonNullableNullCheck)
+            {
+               writer.WriteLineInterpolated($"{nullHandledVar} = true;");
+            }
+
+            CloseRuleGuards(ref writer, in r);
+            writer.CloseBody();
+         }
+
+         if (needsImplicitNonNullableNullCheck)
+         {
+            writer.WriteLineInterpolated($"if (!{nullHandledVar} && !context.ShouldStopMember)");
+            writer.OpenBody();
+            EmitAddError(
+               ref writer,
+               displayEsc,
+               "validation.patch.null_not_allowed",
+               $"{member.DisplayName} cannot be explicitly null.",
+               0,
+               null,
+               "\"null\"",
+               member.IsSensitive);
+            writer.CloseBody();
+         }
       }
-      else if (!hasUnconditionalRequired
-         && !member.AllowExplicitNull
-         && member.NullableKind is NullableKindSpec.NonNullableValue or NullableKindSpec.NonNullableRef)
+      else if (needsImplicitNonNullableNullCheck)
       {
          EmitAddError(
             ref writer,
@@ -109,7 +160,26 @@ internal sealed partial class TypeValidatorRenderer
 
       writer.CloseBody();
 
-      writer.WriteLineInterpolated($"else if (!context.ShouldStopMember && {rawVar}.HasValue)");
+      if (equalityRules.Count > 0)
+      {
+         writer.WriteLineInterpolated($"if (!context.ShouldStopMember && !{rawVar}.IsOmitted)");
+         writer.OpenBody();
+
+         for (var i = 0; i < equalityRules.Count; i++)
+         {
+            var eqRule = equalityRules[i];
+            writer.WriteLine("if (!context.ShouldStopMember)");
+            writer.OpenBody();
+            OpenRuleGuards(ref writer, in eqRule);
+            EmitWrappedEqualityRule(ref writer, in member, in eqRule, rawVar, displayEsc);
+            CloseRuleGuards(ref writer, in eqRule);
+            writer.CloseBody();
+         }
+
+         writer.CloseBody();
+      }
+
+      writer.WriteLineInterpolated($"if (!context.ShouldStopMember && {rawVar}.HasValue)");
       writer.OpenBody();
 
       var valVar = "__val" + memberIndex.ToString(CultureInfo.InvariantCulture);
@@ -244,7 +314,7 @@ internal sealed partial class TypeValidatorRenderer
          {
             var condExpr = BuildPropertyConditionExpression(in rule);
             var trigger = rule.Kind == ValidationRuleKindSpec.RequiredIf ? condExpr : $"!({condExpr})";
-            writer.WriteLineInterpolated($"if (({trigger}) && !{BuildPopulatedExpression(rawVar, member.WrapperKind, member.NullableKind, member.ValueCategory, rule.BoolArg1)})");
+            writer.WriteLineInterpolated($"if (({trigger}) && !({BuildPopulatedExpression(rawVar, member.WrapperKind, member.NullableKind, member.ValueCategory, rule.BoolArg1, member.TypeSafeIdUnderlyingTypeName)}))");
             writer.OpenBody();
             EmitAddError(
                ref writer,
@@ -263,7 +333,7 @@ internal sealed partial class TypeValidatorRenderer
          case ValidationRuleKindSpec.ProhibitedIf:
          {
             var condExpr = BuildPropertyConditionExpression(in rule);
-            writer.WriteLineInterpolated($"if (({condExpr}) && {BuildPopulatedExpression(rawVar, member.WrapperKind, member.NullableKind, member.ValueCategory, false)})");
+            writer.WriteLineInterpolated($"if (({condExpr}) && ({BuildPopulatedExpression(rawVar, member.WrapperKind, member.NullableKind, member.ValueCategory, false, member.TypeSafeIdUnderlyingTypeName)}))");
             writer.OpenBody();
             EmitAddError(
                ref writer,
@@ -299,7 +369,7 @@ internal sealed partial class TypeValidatorRenderer
       {
          case ValidationRuleKindSpec.Required:
          {
-            var populated = BuildPopulatedExpression(rawVar, WrapperKindSpec.None, member.NullableKind, member.ValueCategory, rule.BoolArg1);
+            var populated = BuildPopulatedExpression(rawVar, WrapperKindSpec.None, member.NullableKind, member.ValueCategory, rule.BoolArg1, member.TypeSafeIdUnderlyingTypeName);
             writer.WriteLineInterpolated($"if (!({populated}))");
             writer.OpenBody();
             var defaultCode = ValidationGenerator.IsTypeSafeIdCategory(member.ValueCategory)
@@ -343,7 +413,7 @@ internal sealed partial class TypeValidatorRenderer
          {
             var condExpr = BuildPropertyConditionExpression(in rule);
             var trigger = rule.Kind == ValidationRuleKindSpec.RequiredIf ? condExpr : $"!({condExpr})";
-            var populated = BuildPopulatedExpression(rawVar, WrapperKindSpec.None, member.NullableKind, member.ValueCategory, rule.BoolArg1);
+            var populated = BuildPopulatedExpression(rawVar, WrapperKindSpec.None, member.NullableKind, member.ValueCategory, rule.BoolArg1, member.TypeSafeIdUnderlyingTypeName);
             writer.WriteLineInterpolated($"if (({trigger}) && !({populated}))");
             writer.OpenBody();
             EmitAddError(
@@ -363,7 +433,7 @@ internal sealed partial class TypeValidatorRenderer
          case ValidationRuleKindSpec.ProhibitedIf:
          {
             var condExpr = BuildPropertyConditionExpression(in rule);
-            var populated = BuildPopulatedExpression(rawVar, WrapperKindSpec.None, member.NullableKind, member.ValueCategory, false);
+            var populated = BuildPopulatedExpression(rawVar, WrapperKindSpec.None, member.NullableKind, member.ValueCategory, false, member.TypeSafeIdUnderlyingTypeName);
             writer.WriteLineInterpolated($"if (({condExpr}) && ({populated}))");
             writer.OpenBody();
             EmitAddError(
@@ -411,7 +481,7 @@ internal sealed partial class TypeValidatorRenderer
             writer.WriteLine("if (!context.ShouldStopMember)");
             writer.OpenBody();
             OpenRuleGuards(ref writer, in r);
-            var populated = BuildNonNullEmptyCheck(valVar, member.ValueCategory, r.BoolArg1);
+            var populated = BuildNonNullEmptyCheck(valVar, member.ValueCategory, r.BoolArg1, member.TypeSafeIdUnderlyingTypeName);
             writer.WriteLineInterpolated($"if ({populated})");
             writer.OpenBody();
             var defCode = ValidationGenerator.IsTypeSafeIdCategory(member.ValueCategory)
@@ -443,8 +513,7 @@ internal sealed partial class TypeValidatorRenderer
             continue;
          }
 
-         if (member.WrapperKind == WrapperKindSpec.None
-            && r.Kind is ValidationRuleKindSpec.EqualToProperty or ValidationRuleKindSpec.NotEqualToProperty)
+         if (r.Kind is ValidationRuleKindSpec.EqualToProperty or ValidationRuleKindSpec.NotEqualToProperty)
          {
             continue;
          }
@@ -489,7 +558,7 @@ internal sealed partial class TypeValidatorRenderer
       {
          case ValidationRuleKindSpec.NotEmpty:
          {
-            var isEmpty = BuildNonNullEmptyCheck(valVar, member.ValueCategory, rule.BoolArg1);
+            var isEmpty = BuildNonNullEmptyCheck(valVar, member.ValueCategory, rule.BoolArg1, member.TypeSafeIdUnderlyingTypeName);
             var defCode = ValidationGenerator.IsTypeSafeIdCategory(member.ValueCategory)
                ? "validation.id.empty"
                : "validation.not_empty";
@@ -829,7 +898,7 @@ internal sealed partial class TypeValidatorRenderer
             break;
 
          case ValidationRuleKindSpec.ValidTypeSafeId:
-            EmitValidTypeSafeIdCheck(ref writer, valVar, member.ValueCategory, rule.BoolArg1, rule.IntArg1, displayEsc, member.DisplayName, in rule, member.IsSensitive);
+            EmitValidTypeSafeIdCheck(ref writer, valVar, member.ValueCategory, member.TypeSafeIdUnderlyingTypeName, rule.BoolArg1, rule.IntArg1, displayEsc, member.DisplayName, in rule, member.IsSensitive);
             break;
 
          case ValidationRuleKindSpec.InPast:
@@ -1017,6 +1086,87 @@ internal sealed partial class TypeValidatorRenderer
       }
    }
 
+   private void EmitWrappedEqualityRule(
+      ref CodeTextWriter writer,
+      in ValidatedMemberSpec member,
+      in ValidationRuleSpec rule,
+      string rawVar,
+      string displayEsc)
+   {
+      var otherRaw = $"instance.{ValidationGenerator.EscapeIdentifier(rule.TargetPropertyName!)}";
+      var isEqualRule = rule.Kind == ValidationRuleKindSpec.EqualToProperty;
+      var defCode = isEqualRule ? "validation.equal_to" : "validation.not_equal_to";
+      var defMsg = isEqualRule
+         ? $"{member.DisplayName} must equal {rule.TargetPropertyName}."
+         : $"{member.DisplayName} must differ from {rule.TargetPropertyName}.";
+
+      var targetIsWrapped = rule.TargetPropertyWrapper != WrapperKindSpec.None;
+
+      if (targetIsWrapped)
+      {
+         writer.WriteLineInterpolated($"if (!{otherRaw}.IsOmitted)");
+         writer.OpenBody();
+      }
+
+      var leftIsNull = member.NullableKind == NullableKindSpec.NullableValue
+         ? $"({rawVar}.IsNull || !{rawVar}.Value.HasValue)"
+         : member.NullableKind == NullableKindSpec.NonNullableValue
+            ? $"{rawVar}.IsNull"
+            : $"({rawVar}.IsNull || {rawVar}.Value is null)";
+
+      var leftVal = member.NullableKind == NullableKindSpec.NullableValue ? $"{rawVar}.Value.Value" : $"{rawVar}.Value";
+
+      string rightIsNull;
+      string rightVal;
+
+      if (targetIsWrapped)
+      {
+         rightIsNull = rule.TargetPropertyNullable == NullableKindSpec.NullableValue
+            ? $"({otherRaw}.IsNull || !{otherRaw}.Value.HasValue)"
+            : rule.TargetPropertyNullable == NullableKindSpec.NonNullableValue
+               ? $"{otherRaw}.IsNull"
+               : $"({otherRaw}.IsNull || {otherRaw}.Value is null)";
+         rightVal = rule.TargetPropertyNullable == NullableKindSpec.NullableValue ? $"{otherRaw}.Value.Value" : $"{otherRaw}.Value";
+      }
+      else
+      {
+         rightIsNull = rule.TargetPropertyNullable == NullableKindSpec.NullableValue
+            ? $"!{otherRaw}.HasValue"
+            : rule.TargetPropertyNullable == NullableKindSpec.NonNullableValue
+               ? "false"
+               : $"{otherRaw} is null";
+         rightVal = rule.TargetPropertyNullable == NullableKindSpec.NullableValue ? $"{otherRaw}.Value" : otherRaw;
+      }
+
+      var valCmp = member.ValueCategory == ValueCategorySpec.String && rule.TargetPropertyCategory == ValueCategorySpec.String
+         ? $"string.Equals({leftVal}, {rightVal}, {(rule.BoolArg1 ? "global::System.StringComparison.OrdinalIgnoreCase" : "global::System.StringComparison.Ordinal")})"
+         : $"global::System.Collections.Generic.EqualityComparer<{member.UnwrappedTypeName}>.Default.Equals({leftVal}, {rightVal})";
+
+      var eqExpr = rightIsNull == "false"
+         ? $"(!({leftIsNull}) && {valCmp})"
+         : $"((({leftIsNull}) && ({rightIsNull})) || (!({leftIsNull}) && !({rightIsNull}) && {valCmp}))";
+
+      var failCond = isEqualRule ? $"!{eqExpr}" : eqExpr;
+      writer.WriteLineInterpolated($"if ({failCond})");
+      writer.OpenBody();
+      EmitAddError(
+         ref writer,
+         displayEsc,
+         rule.Code ?? defCode,
+         rule.Message ?? defMsg,
+         rule.Severity,
+         rule.RuleSet,
+         null,
+         member.IsSensitive,
+         target: rule.TargetPropertyName);
+      writer.CloseBody();
+
+      if (targetIsWrapped)
+      {
+         writer.CloseBody();
+      }
+   }
+
    private void EmitSpanPredicateRule(
       ref CodeTextWriter writer,
       in ValidatedMemberSpec member,
@@ -1128,7 +1278,7 @@ internal sealed partial class TypeValidatorRenderer
       }
       else if (category == ValueCategorySpec.FlagsEnum)
       {
-         isValidExpr = $"(((ulong){valVar} & ~{flagsMask.ToString(CultureInfo.InvariantCulture)}UL) == 0UL)";
+         isValidExpr = $"((unchecked((ulong){valVar}) & ~{flagsMask.ToString(CultureInfo.InvariantCulture)}UL) == 0UL)";
       }
       else if (enumMembers.Length == 0)
       {
@@ -1154,7 +1304,7 @@ internal sealed partial class TypeValidatorRenderer
 
       if (disallowZero)
       {
-         isValidExpr = $"((ulong){valVar} != 0UL && {isValidExpr})";
+         isValidExpr = $"(unchecked((ulong){valVar}) != 0UL && {isValidExpr})";
       }
 
       writer.WriteLineInterpolated($"if (!({isValidExpr}))");
@@ -1167,6 +1317,7 @@ internal sealed partial class TypeValidatorRenderer
       ref CodeTextWriter writer,
       string valVar,
       ValueCategorySpec category,
+      string? underlyingTypeName,
       bool requirePositive,
       int guidVersion,
       string displayEsc,
@@ -1192,7 +1343,8 @@ internal sealed partial class TypeValidatorRenderer
       }
       else
       {
-         invalidCond = $"global::System.Collections.Generic.EqualityComparer<object>.Default.Equals({valVar}.Value, default)";
+         var comparerType = underlyingTypeName ?? "object";
+         invalidCond = $"global::System.Collections.Generic.EqualityComparer<{comparerType}>.Default.Equals({valVar}.Value, default)";
       }
 
       writer.WriteLineInterpolated($"if ({invalidCond})");
@@ -1563,7 +1715,7 @@ internal sealed partial class TypeValidatorRenderer
 
          case ValidationRuleKindSpec.ItemNotEmpty:
          {
-            var populated = BuildPopulatedExpression("__el", WrapperKindSpec.None, member.CollectionElementNullableKind, member.CollectionElementCategory, rule.BoolArg1);
+            var populated = BuildPopulatedExpression("__el", WrapperKindSpec.None, member.CollectionElementNullableKind, member.CollectionElementCategory, rule.BoolArg1, member.CollectionElementTypeSafeIdUnderlyingTypeName);
             writer.WriteLineInterpolated($"if (!({populated}))");
             writer.OpenBody();
             EmitAddError(ref writer, string.Empty, rule.Code ?? "validation.not_empty", rule.Message ?? $"{member.DisplayName} item cannot be empty.", rule.Severity, rule.RuleSet, null, member.IsSensitive);
@@ -1656,7 +1808,7 @@ internal sealed partial class TypeValidatorRenderer
             }
 
             var elRef = isNullableVal ? "__el.Value" : "__el";
-            EmitValidTypeSafeIdCheck(ref writer, elRef, member.CollectionElementCategory, rule.BoolArg1, rule.IntArg1, string.Empty, $"{member.DisplayName} item", in rule, member.IsSensitive);
+            EmitValidTypeSafeIdCheck(ref writer, elRef, member.CollectionElementCategory, member.CollectionElementTypeSafeIdUnderlyingTypeName, rule.BoolArg1, rule.IntArg1, string.Empty, $"{member.DisplayName} item", in rule, member.IsSensitive);
 
             if (isNullableVal)
             {
@@ -1881,26 +2033,27 @@ internal sealed partial class TypeValidatorRenderer
       WrapperKindSpec wrapper,
       NullableKindSpec nullable,
       ValueCategorySpec category,
-      bool allowWhitespace)
+      bool allowWhitespace,
+      string? typeSafeIdUnderlyingTypeName = null)
    {
       if (wrapper != WrapperKindSpec.None)
       {
          if (nullable == NullableKindSpec.NullableValue)
          {
-            return $"{expr}.HasValue && {expr}.Value.HasValue && !({BuildNonNullEmptyCheck($"{expr}.Value.Value", category, allowWhitespace)})";
+            return $"{expr}.HasValue && {expr}.Value.HasValue && !({BuildNonNullEmptyCheck($"{expr}.Value.Value", category, allowWhitespace, typeSafeIdUnderlyingTypeName)})";
          }
 
          if (nullable is NullableKindSpec.NullableRef or NullableKindSpec.NonNullableRef or NullableKindSpec.ObliviousRef)
          {
-            return $"{expr}.HasValue && {expr}.Value is not null && !({BuildNonNullEmptyCheck($"{expr}.Value", category, allowWhitespace)})";
+            return $"{expr}.HasValue && {expr}.Value is not null && !({BuildNonNullEmptyCheck($"{expr}.Value", category, allowWhitespace, typeSafeIdUnderlyingTypeName)})";
          }
 
-         return $"{expr}.HasValue && !({BuildNonNullEmptyCheck($"{expr}.Value", category, allowWhitespace)})";
+         return $"{expr}.HasValue && !({BuildNonNullEmptyCheck($"{expr}.Value", category, allowWhitespace, typeSafeIdUnderlyingTypeName)})";
       }
 
       if (nullable == NullableKindSpec.NullableValue)
       {
-         return $"{expr}.HasValue && !({BuildNonNullEmptyCheck($"{expr}.Value", category, allowWhitespace)})";
+         return $"{expr}.HasValue && !({BuildNonNullEmptyCheck($"{expr}.Value", category, allowWhitespace, typeSafeIdUnderlyingTypeName)})";
       }
 
       if (nullable is NullableKindSpec.NullableRef or NullableKindSpec.NonNullableRef or NullableKindSpec.ObliviousRef)
@@ -1915,13 +2068,17 @@ internal sealed partial class TypeValidatorRenderer
             return $"global::Beskar.Validation.Helpers.ValidationRuntimeHelpers.IsPopulatedGeneric({expr}, {(allowWhitespace ? "true" : "false")})";
          }
 
-         return $"{expr} is not null && !({BuildNonNullEmptyCheck(expr, category, allowWhitespace)})";
+         return $"{expr} is not null && !({BuildNonNullEmptyCheck(expr, category, allowWhitespace, typeSafeIdUnderlyingTypeName)})";
       }
 
-      return $"!({BuildNonNullEmptyCheck(expr, category, allowWhitespace)})";
+      return $"!({BuildNonNullEmptyCheck(expr, category, allowWhitespace, typeSafeIdUnderlyingTypeName)})";
    }
 
-   private static string BuildNonNullEmptyCheck(string expr, ValueCategorySpec category, bool allowWhitespace)
+   private static string BuildNonNullEmptyCheck(
+      string expr,
+      ValueCategorySpec category,
+      bool allowWhitespace,
+      string? typeSafeIdUnderlyingTypeName = null)
    {
       return category switch
       {
@@ -1929,6 +2086,9 @@ internal sealed partial class TypeValidatorRenderer
          ValueCategorySpec.Guid => $"{expr} == global::System.Guid.Empty",
          ValueCategorySpec.TypeSafeIdGuid => $"{expr}.Value == global::System.Guid.Empty",
          ValueCategorySpec.TypeSafeIdSigned or ValueCategorySpec.TypeSafeIdUnsigned => $"{expr}.Value == 0",
+         ValueCategorySpec.TypeSafeIdOther => typeSafeIdUnderlyingTypeName is not null
+            ? $"global::System.Collections.Generic.EqualityComparer<{typeSafeIdUnderlyingTypeName}>.Default.Equals({expr}.Value, default)"
+            : $"global::System.Collections.Generic.EqualityComparer<object>.Default.Equals({expr}.Value, default)",
          ValueCategorySpec.DateTime or ValueCategorySpec.DateTimeOffset or ValueCategorySpec.DateOnly or ValueCategorySpec.TimeSpan => $"{expr} == default",
          ValueCategorySpec.Array or ValueCategorySpec.ReadOnlyMemory or ValueCategorySpec.Memory => $"{expr}.Length == 0",
          ValueCategorySpec.List or ValueCategorySpec.ReadOnlyList or ValueCategorySpec.Collection or ValueCategorySpec.Dictionary => $"{expr}.Count == 0",
@@ -1961,9 +2121,9 @@ internal sealed partial class TypeValidatorRenderer
          ValueCategorySpec.Decimal => $"{literal}m",
          ValueCategorySpec.Float => $"{literal}f",
          ValueCategorySpec.Double => $"{literal}d",
-         ValueCategorySpec.Half => $"(global::System.Half){literal}d",
-         ValueCategorySpec.SignedInt or ValueCategorySpec.TypeSafeIdSigned => $"({typeName}){literal}",
-         ValueCategorySpec.UnsignedInt or ValueCategorySpec.TypeSafeIdUnsigned => $"({typeName}){literal}UL",
+         ValueCategorySpec.Half => $"(global::System.Half)({literal}d)",
+         ValueCategorySpec.SignedInt or ValueCategorySpec.TypeSafeIdSigned => $"({typeName})({literal})",
+         ValueCategorySpec.UnsignedInt or ValueCategorySpec.TypeSafeIdUnsigned => $"({typeName})({literal}UL)",
          ValueCategorySpec.DateTime => $"global::System.DateTime.Parse(\"{ValidationGenerator.EscapeString(literal)}\", global::System.Globalization.CultureInfo.InvariantCulture, global::System.Globalization.DateTimeStyles.RoundtripKind)",
          ValueCategorySpec.DateTimeOffset => $"global::System.DateTimeOffset.Parse(\"{ValidationGenerator.EscapeString(literal)}\", global::System.Globalization.CultureInfo.InvariantCulture, global::System.Globalization.DateTimeStyles.AssumeUniversal)",
          ValueCategorySpec.DateOnly => $"global::System.DateOnly.ParseExact(\"{ValidationGenerator.EscapeString(literal)}\", \"yyyy-MM-dd\", global::System.Globalization.CultureInfo.InvariantCulture)",

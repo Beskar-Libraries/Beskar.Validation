@@ -74,9 +74,10 @@ internal sealed partial class TypeValidatorRenderer(SourceProductionContext cont
 
       EmitCompiledRegexFields(ref writer);
 
-      if (Spec.DefaultFailureMode != 0)
+      if (Spec.DefaultFailureMode != 0 || (Spec.HasValidatedBaseType && Spec.HasExplicitDefaultFailureMode))
       {
-         writer.WriteLineInterpolated($"public static global::Beskar.Validation.Contracts.Enums.ValidationFailureMode DefaultFailureMode => (global::Beskar.Validation.Contracts.Enums.ValidationFailureMode){Spec.DefaultFailureMode.ToString(CultureInfo.InvariantCulture)};");
+         var modeNewMod = Spec.HasValidatedBaseType ? "new " : string.Empty;
+         writer.WriteLineInterpolated($"public static {modeNewMod}global::Beskar.Validation.Contracts.Enums.ValidationFailureMode DefaultFailureMode => (global::Beskar.Validation.Contracts.Enums.ValidationFailureMode){Spec.DefaultFailureMode.ToString(CultureInfo.InvariantCulture)};");
          writer.WriteLine();
          writer.WriteLine("global::Beskar.Validation.Contracts.Enums.ValidationFailureMode global::Beskar.Validation.Contracts.Interfaces.IBeskarValidatable.GetDefaultFailureMode() => DefaultFailureMode;");
          writer.WriteLine();
@@ -147,9 +148,13 @@ internal sealed partial class TypeValidatorRenderer(SourceProductionContext cont
       {
          dispatchModifier = string.Empty;
       }
-      else if (Spec.HasValidatedBaseType)
+      else if (Spec.HasValidatedBaseType && Spec.BaseHasOverridableValidate)
       {
          dispatchModifier = "override ";
+      }
+      else if (Spec.HasValidatedBaseType && Spec.BaseDeclaresInstanceValidate)
+      {
+         dispatchModifier = Spec.IsSealed ? "new " : "new virtual ";
       }
       else if (!Spec.IsSealed)
       {

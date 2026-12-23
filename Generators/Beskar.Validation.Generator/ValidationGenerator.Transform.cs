@@ -48,17 +48,23 @@ public sealed partial class ValidationGenerator
       if (wrapperKind != WrapperKindSpec.None
          && !declaringTypeIsOpenGeneric
          && jsonInnerType is not null
-         && !ContainsTypeParameter(jsonInnerType))
+         && !ContainsTypeParameter(jsonInnerType)
+         && IsEffectivelyAccessibleInternal(jsonInnerType, declaringType.ContainingAssembly))
       {
          var innerFullName = FormatTypeWithNullability(jsonInnerType);
          string? tidUnderlying = null;
+         var isWrapperPublic = IsEffectivelyPublic(jsonInnerType);
 
          if (unwrappedType is INamedTypeSymbol innerNamed && TryResolveTypeSafeIdUnderlying(innerNamed, out var uType))
          {
-            tidUnderlying = uType.ToDisplayString(FullyQualifiedFormat);
+            if (IsEffectivelyAccessibleInternal(uType, declaringType.ContainingAssembly))
+            {
+               tidUnderlying = uType.ToDisplayString(FullyQualifiedFormat);
+               isWrapperPublic = isWrapperPublic && IsEffectivelyPublic(uType);
+            }
          }
 
-         wrapperJsonTypes.Add(new WrapperJsonTypeSpec(wrapperKind, innerFullName, IsEffectivelyPublic(jsonInnerType), tidUnderlying));
+         wrapperJsonTypes.Add(new WrapperJsonTypeSpec(wrapperKind, innerFullName, isWrapperPublic, tidUnderlying));
       }
 
       ClassifyValueType(
@@ -545,7 +551,7 @@ public sealed partial class ValidationGenerator
 
                if (named.ContainingNamespace is { IsGlobalNamespace: false } enumNs)
                {
-                  fastEnumNamespace = enumNs.ToDisplayString();
+                  fastEnumNamespace = EscapeNamespace(enumNs);
                }
 
                return;

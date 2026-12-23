@@ -199,14 +199,14 @@ public sealed partial class ValidationGenerator
             boolArg1 = GetNamedBool(attr, "ExclusiveMin", false);
             boolArg2 = GetNamedBool(attr, "ExclusiveMax", false);
 
-            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out var minCmp)
-               || !ValidateBoundLiteral(arg2, unwrappedType, category, out var maxCmp))
+            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out var minCmp, out var minDbl, out var isFloatRange)
+               || !ValidateBoundLiteral(arg2, unwrappedType, category, out var maxCmp, out var maxDbl, out _))
             {
                diagnostics.Add(DiagnosticIdInvalidBoundLiteral, loc, arg1 + " / " + arg2, shortAttrName, memberSymbol.Name, unwrappedType.ToDisplayString());
                return null;
             }
 
-            if (minCmp > maxCmp)
+            if (isFloatRange ? (minDbl > maxDbl) : (minCmp > maxCmp))
             {
                diagnostics.Add(DiagnosticIdInvalidRuleConfig, loc, shortAttrName, memberSymbol.Name, "Min bound cannot exceed Max bound.");
                return null;
@@ -226,7 +226,7 @@ public sealed partial class ValidationGenerator
             arg1 = FormatBoundArg(attr.ConstructorArguments[0]);
             boolArg1 = GetNamedBool(attr, "Exclusive", false);
 
-            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _))
+            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _, out _, out _))
             {
                diagnostics.Add(DiagnosticIdInvalidBoundLiteral, loc, arg1, shortAttrName, memberSymbol.Name, unwrappedType.ToDisplayString());
                return null;
@@ -246,7 +246,7 @@ public sealed partial class ValidationGenerator
             arg1 = FormatBoundArg(attr.ConstructorArguments[0]);
             boolArg1 = GetNamedBool(attr, "Exclusive", false);
 
-            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _))
+            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _, out _, out _))
             {
                diagnostics.Add(DiagnosticIdInvalidBoundLiteral, loc, arg1, shortAttrName, memberSymbol.Name, unwrappedType.ToDisplayString());
                return null;
@@ -265,7 +265,7 @@ public sealed partial class ValidationGenerator
 
             arg1 = FormatBoundArg(attr.ConstructorArguments[0]);
 
-            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _))
+            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _, out _, out _))
             {
                diagnostics.Add(DiagnosticIdInvalidBoundLiteral, loc, arg1, shortAttrName, memberSymbol.Name, unwrappedType.ToDisplayString());
                return null;
@@ -284,7 +284,7 @@ public sealed partial class ValidationGenerator
 
             arg1 = FormatBoundArg(attr.ConstructorArguments[0]);
 
-            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _))
+            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out _, out _, out _))
             {
                diagnostics.Add(DiagnosticIdInvalidBoundLiteral, loc, arg1, shortAttrName, memberSymbol.Name, unwrappedType.ToDisplayString());
                return null;
@@ -379,7 +379,8 @@ public sealed partial class ValidationGenerator
 
             arg1 = FormatBoundArg(attr.ConstructorArguments[0]);
 
-            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out var stepVal) || stepVal <= 0m)
+            if (!ValidateBoundLiteral(arg1, unwrappedType, category, out var stepVal, out var stepDbl, out var stepIsFloat)
+               || (stepIsFloat ? stepDbl <= 0d : stepVal <= 0m))
             {
                diagnostics.Add(DiagnosticIdInvalidRuleConfig, loc, shortAttrName, memberSymbol.Name, "Step must be a positive non-zero numeric literal.");
                return null;
@@ -818,6 +819,13 @@ public sealed partial class ValidationGenerator
 
             kind = ValidationRuleKindSpec.InPast;
             intArg1 = GetNamedInt(attr, "ToleranceSeconds", 0);
+
+            if (intArg1 < 0)
+            {
+               diagnostics.Add(DiagnosticIdInvalidRuleConfig, loc, shortAttrName, memberSymbol.Name, "ToleranceSeconds must be >= 0.");
+               return null;
+            }
+
             break;
 
          case InFutureAttributeMetadata:
@@ -829,6 +837,13 @@ public sealed partial class ValidationGenerator
 
             kind = ValidationRuleKindSpec.InFuture;
             intArg1 = GetNamedInt(attr, "ToleranceSeconds", 0);
+
+            if (intArg1 < 0)
+            {
+               diagnostics.Add(DiagnosticIdInvalidRuleConfig, loc, shortAttrName, memberSymbol.Name, "ToleranceSeconds must be >= 0.");
+               return null;
+            }
+
             break;
 
          case WithinPastAttributeMetadata:
@@ -1034,7 +1049,7 @@ public sealed partial class ValidationGenerator
 
             if (!string.IsNullOrEmpty(arg1))
             {
-               if (elemType is null || !TryFindMemberType(elemType, arg1!, out var keyPropType))
+               if (elemType is null || !TryFindMemberType(elemType, arg1!, declaringType, out var keyPropType))
                {
                   diagnostics.Add(DiagnosticIdUniqueKeyPropertyNotFound, loc, arg1!, memberSymbol.Name, elemType?.ToDisplayString() ?? "unknown");
                   return null;
@@ -1103,9 +1118,9 @@ public sealed partial class ValidationGenerator
             arg2 = FormatBoundArg(attr.ConstructorArguments[1]);
             UnwrapNullableOnly(elemType!, out _, out var unwrappedRangeElem);
 
-            if (!ValidateBoundLiteral(arg1, unwrappedRangeElem, elemCategory, out var iMin)
-               || !ValidateBoundLiteral(arg2, unwrappedRangeElem, elemCategory, out var iMax)
-               || iMin > iMax)
+            if (!ValidateBoundLiteral(arg1, unwrappedRangeElem, elemCategory, out var iMin, out var iMinDbl, out var itemIsFloat)
+               || !ValidateBoundLiteral(arg2, unwrappedRangeElem, elemCategory, out var iMax, out var iMaxDbl, out _)
+               || (itemIsFloat ? (iMinDbl > iMaxDbl) : (iMin > iMax)))
             {
                diagnostics.Add(DiagnosticIdInvalidBoundLiteral, loc, arg1 + " / " + arg2, shortAttrName, memberSymbol.Name, unwrappedRangeElem.ToDisplayString());
                return null;
@@ -1183,7 +1198,9 @@ public sealed partial class ValidationGenerator
 
    private static CrossFieldGroupSpec[] AnalyzeCrossFieldGroups(
       INamedTypeSymbol typeSymbol,
+      Dictionary<string, IParameterSymbol> primaryCtorParams,
       Dictionary<string, ISymbol> memberLookup,
+      bool useJsonPropertyNames,
       DiagnosticBuilder<ValidatedTypeSpec> diagnostics,
       CancellationToken ct)
    {
@@ -1240,7 +1257,9 @@ public sealed partial class ValidationGenerator
             out var whenCond,
             out var unlessCond);
 
-         if (attr.ConstructorArguments.Length == 0 || attr.ConstructorArguments[0].Kind != TypedConstantKind.Array)
+         if (attr.ConstructorArguments.Length == 0
+            || attr.ConstructorArguments[0].Kind != TypedConstantKind.Array
+            || attr.ConstructorArguments[0].IsNull)
          {
             diagnostics.Add(DiagnosticIdInvalidCrossFieldGroup, loc, shortName, typeSymbol.Name, "No properties provided.");
             continue;
@@ -1248,7 +1267,7 @@ public sealed partial class ValidationGenerator
 
          var propArgs = attr.ConstructorArguments[0].Values;
 
-         if (propArgs.Length < 2)
+         if (propArgs.IsDefaultOrEmpty || propArgs.Length < 2)
          {
             diagnostics.Add(DiagnosticIdInvalidCrossFieldGroup, loc, shortName, typeSymbol.Name, "Specify at least 2 property names.");
             continue;
@@ -1269,9 +1288,11 @@ public sealed partial class ValidationGenerator
             }
 
             var symType = sym is IPropertySymbol ps ? ps.Type : ((IFieldSymbol)sym).Type;
+            var symAttrs = CollectMergedAttributes(sym, primaryCtorParams);
+            var symDisplayName = ResolveDisplayName(sym.Name, symAttrs, useJsonPropertyNames);
             UnwrapMemberType(symType, out var wk, out var nk, out var uw, out _);
             ClassifyValueType(uw, out var vc, out _, out _, out _, out _, out _, out _);
-            refs.Add(new CrossFieldMemberRefSpec(sym.Name, sym.Name, wk, nk, vc));
+            refs.Add(new CrossFieldMemberRefSpec(sym.Name, symDisplayName, wk, nk, vc));
          }
 
          if (valid)
@@ -1605,7 +1626,11 @@ public sealed partial class ValidationGenerator
       return false;
    }
 
-   private static bool TryFindMemberType(ITypeSymbol type, string memberName, out ITypeSymbol memberType)
+   private static bool TryFindMemberType(
+      ITypeSymbol type,
+      string memberName,
+      INamedTypeSymbol accessingType,
+      out ITypeSymbol memberType)
    {
       UnwrapNullableOnly(type, out _, out var unwrapped);
 
@@ -1615,28 +1640,83 @@ public sealed partial class ValidationGenerator
 
          while (current is not null && current.SpecialType == SpecialType.None)
          {
-            var members = current.GetMembers(memberName);
-
-            for (var i = 0; i < members.Length; i++)
+            if (TryFindAccessibleInstanceMember(current, memberName, accessingType, out memberType))
             {
-               if (members[i] is IPropertySymbol { IsStatic: false, GetMethod: not null } p)
-               {
-                  memberType = p.Type;
-                  return true;
-               }
-
-               if (members[i] is IFieldSymbol { IsStatic: false, AssociatedSymbol: null } f)
-               {
-                  memberType = f.Type;
-                  return true;
-               }
+               return true;
             }
 
             current = current.BaseType;
          }
+
+         if (named.TypeKind == TypeKind.Interface)
+         {
+            var ifaces = named.AllInterfaces;
+
+            for (var i = 0; i < ifaces.Length; i++)
+            {
+               if (TryFindAccessibleInstanceMember(ifaces[i], memberName, accessingType, out memberType))
+               {
+                  return true;
+               }
+            }
+         }
       }
 
       memberType = null!;
+      return false;
+   }
+
+   private static bool TryFindAccessibleInstanceMember(
+      INamedTypeSymbol owner,
+      string memberName,
+      INamedTypeSymbol accessingType,
+      out ITypeSymbol memberType)
+   {
+      var members = owner.GetMembers(memberName);
+
+      for (var i = 0; i < members.Length; i++)
+      {
+         if (members[i] is IPropertySymbol { IsStatic: false, IsIndexer: false, GetMethod: not null, ExplicitInterfaceImplementations.Length: 0 } p
+            && IsExternalMemberAccessible(p, accessingType)
+            && IsExternalMemberAccessible(p.GetMethod, accessingType))
+         {
+            memberType = p.Type;
+            return true;
+         }
+
+         if (members[i] is IFieldSymbol { IsStatic: false, AssociatedSymbol: null } f
+            && IsExternalMemberAccessible(f, accessingType))
+         {
+            memberType = f.Type;
+            return true;
+         }
+      }
+
+      memberType = null!;
+      return false;
+   }
+
+   private static bool IsExternalMemberAccessible(ISymbol member, INamedTypeSymbol accessingType)
+   {
+      if (member.DeclaredAccessibility == Accessibility.Public)
+      {
+         return true;
+      }
+
+      if (SymbolEqualityComparer.Default.Equals(member.ContainingType, accessingType)
+         || (member.ContainingType is not null && IsEnclosingOrSameType(member.ContainingType, accessingType)))
+      {
+         return true;
+      }
+
+      var sameOrFriendAssembly = SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, accessingType.ContainingAssembly)
+         || member.ContainingAssembly.GivesAccessTo(accessingType.ContainingAssembly);
+
+      if (member.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal)
+      {
+         return sameOrFriendAssembly;
+      }
+
       return false;
    }
 
@@ -1654,11 +1734,19 @@ public sealed partial class ValidationGenerator
       };
    }
 
-   private static bool ValidateBoundLiteral(string literal, ITypeSymbol type, ValueCategorySpec category, out decimal comparableValue)
+   private static bool ValidateBoundLiteral(
+      string literal,
+      ITypeSymbol type,
+      ValueCategorySpec category,
+      out decimal comparableValue,
+      out double comparableDouble,
+      out bool isFloating)
    {
       comparableValue = 0m;
+      comparableDouble = 0d;
+      isFloating = false;
 
-      if (string.IsNullOrWhiteSpace(literal))
+      if (string.IsNullOrWhiteSpace(literal) || literal.Length != literal.Trim().Length)
       {
          return false;
       }
@@ -1672,7 +1760,7 @@ public sealed partial class ValidationGenerator
 
             if (effectiveType.SpecialType == SpecialType.System_SByte)
             {
-               if (sbyte.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sb))
+               if (sbyte.TryParse(literal, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var sb))
                {
                   comparableValue = sb;
                   return true;
@@ -1683,7 +1771,7 @@ public sealed partial class ValidationGenerator
 
             if (effectiveType.SpecialType == SpecialType.System_Int16)
             {
-               if (short.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sh))
+               if (short.TryParse(literal, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var sh))
                {
                   comparableValue = sh;
                   return true;
@@ -1694,7 +1782,7 @@ public sealed partial class ValidationGenerator
 
             if (effectiveType.SpecialType == SpecialType.System_Int32)
             {
-               if (int.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var iv))
+               if (int.TryParse(literal, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var iv))
                {
                   comparableValue = iv;
                   return true;
@@ -1703,7 +1791,7 @@ public sealed partial class ValidationGenerator
                return false;
             }
 
-            if (long.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l))
+            if (long.TryParse(literal, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var l))
             {
                comparableValue = l;
                return true;
@@ -1719,7 +1807,7 @@ public sealed partial class ValidationGenerator
 
             if (effectiveType.SpecialType == SpecialType.System_Byte)
             {
-               if (byte.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var by))
+               if (byte.TryParse(literal, NumberStyles.None, CultureInfo.InvariantCulture, out var by))
                {
                   comparableValue = by;
                   return true;
@@ -1730,7 +1818,7 @@ public sealed partial class ValidationGenerator
 
             if (effectiveType.SpecialType == SpecialType.System_UInt16)
             {
-               if (ushort.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ush))
+               if (ushort.TryParse(literal, NumberStyles.None, CultureInfo.InvariantCulture, out var ush))
                {
                   comparableValue = ush;
                   return true;
@@ -1741,7 +1829,7 @@ public sealed partial class ValidationGenerator
 
             if (effectiveType.SpecialType == SpecialType.System_UInt32)
             {
-               if (uint.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ui))
+               if (uint.TryParse(literal, NumberStyles.None, CultureInfo.InvariantCulture, out var ui))
                {
                   comparableValue = ui;
                   return true;
@@ -1750,7 +1838,7 @@ public sealed partial class ValidationGenerator
                return false;
             }
 
-            if (ulong.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ul))
+            if (ulong.TryParse(literal, NumberStyles.None, CultureInfo.InvariantCulture, out var ul))
             {
                comparableValue = ul;
                return true;
@@ -1760,14 +1848,56 @@ public sealed partial class ValidationGenerator
          }
 
          case ValueCategorySpec.Decimal:
-            return decimal.TryParse(literal, NumberStyles.Number, CultureInfo.InvariantCulture, out comparableValue);
+            return decimal.TryParse(literal, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out comparableValue);
 
          case ValueCategorySpec.Float:
-         case ValueCategorySpec.Double:
-         case ValueCategorySpec.Half:
-            if (double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && !double.IsNaN(d) && !double.IsInfinity(d))
+            isFloating = true;
+
+            if (float.TryParse(
+                  literal,
+                  NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent,
+                  CultureInfo.InvariantCulture,
+                  out var fl)
+               && !float.IsNaN(fl)
+               && !float.IsInfinity(fl))
             {
-               comparableValue = d >= (double)decimal.MaxValue ? decimal.MaxValue : d <= (double)decimal.MinValue ? decimal.MinValue : (decimal)d;
+               comparableDouble = fl;
+               return true;
+            }
+
+            return false;
+
+         case ValueCategorySpec.Half:
+            isFloating = true;
+
+            if (double.TryParse(
+                  literal,
+                  NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent,
+                  CultureInfo.InvariantCulture,
+                  out var halfVal)
+               && !double.IsNaN(halfVal)
+               && !double.IsInfinity(halfVal)
+               && halfVal >= -65504.0
+               && halfVal <= 65504.0)
+            {
+               comparableDouble = halfVal;
+               return true;
+            }
+
+            return false;
+
+         case ValueCategorySpec.Double:
+            isFloating = true;
+
+            if (double.TryParse(
+                  literal,
+                  NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent,
+                  CultureInfo.InvariantCulture,
+                  out var d)
+               && !double.IsNaN(d)
+               && !double.IsInfinity(d))
+            {
+               comparableDouble = d;
                return true;
             }
 
@@ -1905,14 +2035,16 @@ public sealed partial class ValidationGenerator
       values = [];
       errorMessage = "At least one value must be provided.";
 
-      if (attr.ConstructorArguments.Length == 0 || attr.ConstructorArguments[0].Kind != TypedConstantKind.Array)
+      if (attr.ConstructorArguments.Length == 0
+         || attr.ConstructorArguments[0].Kind != TypedConstantKind.Array
+         || attr.ConstructorArguments[0].IsNull)
       {
          return false;
       }
 
       var raw = attr.ConstructorArguments[0].Values;
 
-      if (raw.Length == 0)
+      if (raw.IsDefaultOrEmpty)
       {
          return false;
       }
@@ -1940,7 +2072,7 @@ public sealed partial class ValidationGenerator
    {
       if (constant.IsNull)
       {
-         return "null";
+         return targetType.IsValueType ? null : "null";
       }
 
       if (targetType.TypeKind == TypeKind.Enum)
@@ -1952,7 +2084,7 @@ public sealed partial class ValidationGenerator
                ? Convert.ToUInt64(constant.Value, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "UL"
                : Convert.ToInt64(constant.Value, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
 
-            return $"({targetType.ToDisplayString(FullyQualifiedFormat)}){formatted}";
+            return $"({targetType.ToDisplayString(FullyQualifiedFormat)})({formatted})";
          }
          catch (Exception)
          {
@@ -1964,7 +2096,7 @@ public sealed partial class ValidationGenerator
 
       if (raw is null)
       {
-         return "null";
+         return targetType.IsValueType ? null : "null";
       }
 
       if (targetType.SpecialType == SpecialType.System_String)
@@ -1982,13 +2114,24 @@ public sealed partial class ValidationGenerator
          return raw is bool b ? (b ? "true" : "false") : null;
       }
 
+      if (raw is not (byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal))
+      {
+         return null;
+      }
+
       if (targetType is INamedTypeSymbol namedHalf
          && string.Equals(GetMetadataName(namedHalf), "System.Half", StringComparison.Ordinal))
       {
          try
          {
             var d = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
-            return $"(global::System.Half){d.ToString("R", CultureInfo.InvariantCulture)}D";
+
+            if (double.IsNaN(d) || double.IsInfinity(d) || d < -65504.0 || d > 65504.0)
+            {
+               return null;
+            }
+
+            return $"(global::System.Half)({d.ToString("R", CultureInfo.InvariantCulture)}D)";
          }
          catch (Exception)
          {
@@ -1998,47 +2141,45 @@ public sealed partial class ValidationGenerator
 
       try
       {
-         return targetType.SpecialType switch
+         switch (targetType.SpecialType)
          {
-            SpecialType.System_Byte => $"(byte){Convert.ToByte(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)}",
-            SpecialType.System_SByte => $"(sbyte){Convert.ToSByte(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)}",
-            SpecialType.System_Int16 => $"(short){Convert.ToInt16(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)}",
-            SpecialType.System_UInt16 => $"(ushort){Convert.ToUInt16(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)}",
-            SpecialType.System_Int32 => Convert.ToInt32(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
-            SpecialType.System_UInt32 => Convert.ToUInt32(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "U",
-            SpecialType.System_Int64 => Convert.ToInt64(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "L",
-            SpecialType.System_UInt64 => Convert.ToUInt64(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "UL",
-            SpecialType.System_Single => Convert.ToSingle(raw, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture) + "F",
-            SpecialType.System_Double => Convert.ToDouble(raw, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture) + "D",
-            SpecialType.System_Decimal => Convert.ToDecimal(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "M",
-            _ => FormatFallbackConstant(raw)
-         };
+            case SpecialType.System_Byte:
+               return $"(byte)({Convert.ToByte(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)})";
+            case SpecialType.System_SByte:
+               return $"(sbyte)({Convert.ToSByte(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)})";
+            case SpecialType.System_Int16:
+               return $"(short)({Convert.ToInt16(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)})";
+            case SpecialType.System_UInt16:
+               return $"(ushort)({Convert.ToUInt16(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)})";
+            case SpecialType.System_Int32:
+               return Convert.ToInt32(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+            case SpecialType.System_UInt32:
+               return Convert.ToUInt32(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "U";
+            case SpecialType.System_Int64:
+               return Convert.ToInt64(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "L";
+            case SpecialType.System_UInt64:
+               return Convert.ToUInt64(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "UL";
+            case SpecialType.System_Single:
+            {
+               var f = Convert.ToSingle(raw, CultureInfo.InvariantCulture);
+               return float.IsNaN(f) || float.IsInfinity(f) ? null : f.ToString("R", CultureInfo.InvariantCulture) + "F";
+            }
+            case SpecialType.System_Double:
+            {
+               var d = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+               return double.IsNaN(d) || double.IsInfinity(d) ? null : d.ToString("R", CultureInfo.InvariantCulture) + "D";
+            }
+            case SpecialType.System_Decimal:
+               return Convert.ToDecimal(raw, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "M";
+            default:
+               return null;
+         }
       }
       catch (Exception)
       {
          return null;
       }
    }
-
-   private static string? FormatFallbackConstant(object raw)
-      => raw switch
-      {
-         string s => $"\"{EscapeString(s)}\"",
-         char c => $"'{EscapeChar(c)}'",
-         bool b => b ? "true" : "false",
-         byte by => $"(byte){by.ToString(CultureInfo.InvariantCulture)}",
-         sbyte sb => $"(sbyte){sb.ToString(CultureInfo.InvariantCulture)}",
-         short sh => $"(short){sh.ToString(CultureInfo.InvariantCulture)}",
-         ushort ush => $"(ushort){ush.ToString(CultureInfo.InvariantCulture)}",
-         int i => i.ToString(CultureInfo.InvariantCulture),
-         uint ui => ui.ToString(CultureInfo.InvariantCulture) + "U",
-         long l => l.ToString(CultureInfo.InvariantCulture) + "L",
-         ulong ul => ul.ToString(CultureInfo.InvariantCulture) + "UL",
-         float f => f.ToString("R", CultureInfo.InvariantCulture) + "F",
-         double d => d.ToString("R", CultureInfo.InvariantCulture) + "D",
-         decimal m => m.ToString(CultureInfo.InvariantCulture) + "M",
-         _ => null
-      };
 
    private static string EscapeChar(char c)
       => c switch
@@ -2049,6 +2190,9 @@ public sealed partial class ValidationGenerator
          '\r' => "\\r",
          '\n' => "\\n",
          '\t' => "\\t",
+         '\u0085' => "\\u0085",
+         '\u2028' => "\\u2028",
+         '\u2029' => "\\u2029",
          _ => c.ToString()
       };
 

@@ -230,7 +230,7 @@ public sealed class GeneratorEdgeAndCodegenAuditTests
       var compilation = GeneratorTestHarness.CreateCompilation([src]);
       GeneratorTestHarness.RunGenerator(compilation, out var outputCompilation, out var genDiagnostics);
 
-      await Assert.That(genDiagnostics.Length).IsEqualTo(0);
+      await Assert.That(string.Join(" | ", genDiagnostics.Select(static d => d.ToString()))).IsEqualTo(string.Empty);
 
       var compileDiags = outputCompilation.GetDiagnostics();
       var badDiags = new List<Diagnostic>();
@@ -366,7 +366,7 @@ public sealed class GeneratorEdgeAndCodegenAuditTests
       var checkedComp = baseComp.WithOptions(baseComp.Options.WithOverflowChecks(true));
       GeneratorTestHarness.RunGenerator(checkedComp, out var outputCompilation, out var genDiagnostics);
 
-      await Assert.That(genDiagnostics.Length).IsEqualTo(0);
+      await Assert.That(string.Join(" | ", genDiagnostics.Select(static d => d.ToString()))).IsEqualTo(string.Empty);
 
       using var peStream = new MemoryStream();
       var emit = outputCompilation.Emit(peStream);
@@ -418,7 +418,7 @@ public sealed class GeneratorEdgeAndCodegenAuditTests
       var compilation = GeneratorTestHarness.CreateCompilation([source]);
       GeneratorTestHarness.RunGenerator(compilation, out var outputCompilation, out var genDiagnostics);
 
-      await Assert.That(genDiagnostics.Length).IsEqualTo(0);
+      await Assert.That(string.Join(" | ", genDiagnostics.Select(static d => d.ToString()))).IsEqualTo(string.Empty);
 
       var compileDiags = outputCompilation.GetDiagnostics();
       var errors = new List<Diagnostic>();
