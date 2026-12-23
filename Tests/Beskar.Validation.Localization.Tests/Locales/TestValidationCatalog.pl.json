@@ -1,0 +1,22 @@
+{
+  "validation": {
+    "required": "Pole {Property} jest wymagane.",
+    "email": "Pole {Property} musi byc poprawnym adresem e-mail.",
+    "min_length": "Pole {Property} musi miec co najmniej {Min, plural, one{# znak} few{# znaki} many{# znakow} other{# znaku}}.",
+    "range": "Pole {Property} musi zawierac sie miedzy {Min} a {Max}.",
+    "equal_to": "Pole {Property} musi byc zgodne z {Target}.",
+    "fields": {
+      "Email": "Adres e-mail",
+      "ConfirmEmail": "Potwierdzenie e-maila",
+      "Tag": "Etykieta",
+      "DisplayName": "Nazwa wyswietlana",
+      "Slug": "Identyfikator",
+      "Seats": "Liczba miejsc"
+    }
+  },
+  "custom": {
+    "validation": {
+      "email": "Niestandardowy blad e-mail dla {Property}."
+    }
+  }
+}

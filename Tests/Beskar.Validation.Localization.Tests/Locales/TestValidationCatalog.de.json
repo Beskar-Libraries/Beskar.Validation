@@ -1,0 +1,22 @@
+{
+  "validation": {
+    "required": "{Property} ist erforderlich.",
+    "email": "{Property} muss eine gueltige E-Mail-Adresse sein.",
+    "min_length": "{Property} muss mindestens {Min, plural, one{# Zeichen} other{# Zeichen}} enthalten.",
+    "range": "{Property} muss zwischen {Min} und {Max} liegen.",
+    "equal_to": "{Property} muss mit {Target} uebereinstimmen.",
+    "fields": {
+      "Email": "E-Mail-Adresse",
+      "ConfirmEmail": "Bestaetigungs-E-Mail",
+      "Tag": "Schlagwort",
+      "DisplayName": "Anzeigename",
+      "Slug": "Bereichskuerzel",
+      "Seats": "Anzahl Plaetze"
+    }
+  },
+  "custom": {
+    "validation": {
+      "email": "Benutzerdefinierter E-Mail-Fehler fuer {Property}."
+    }
+  }
+}

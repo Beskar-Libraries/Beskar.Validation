@@ -14,7 +14,7 @@
       <Authors>Marvin Drude</Authors>
       <Copyright>Copyright (c) Marvin Drude</Copyright>
       <PackageLicenseExpression>MIT</PackageLicenseExpression>
-      <PackageTags>Validation SourceGenerator Roslyn Performance LowAllocation ZeroAllocation AOT Patch Optional RFC7807 RFC9457 AspNetCore Pipelines Options TypeSafeId FastEnum</PackageTags>
+      <PackageTags>Validation SourceGenerator Roslyn Performance LowAllocation ZeroAllocation AOT Patch Optional RFC7807 RFC9457 AspNetCore Pipelines Localization Options TypeSafeId FastEnum</PackageTags>
       <PackageProjectUrl>https://github.com/Beskar-Libraries/Beskar.Validation</PackageProjectUrl>
       <PublishRepositoryUrl>true</PublishRepositoryUrl>
       <RepositoryUrl>https://github.com/Beskar-Libraries/Beskar.Validation</RepositoryUrl>

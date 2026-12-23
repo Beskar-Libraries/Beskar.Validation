@@ -1,0 +1,22 @@
+{
+  "validation": {
+    "required": "{Property} is required.",
+    "email": "{Property} must be a valid email address.",
+    "min_length": "{Property} must have at least {Min, plural, one{# character} other{# characters}}.",
+    "range": "{Property} must be between {Min} and {Max}.",
+    "equal_to": "{Property} must match {Target}.",
+    "fields": {
+      "Email": "Email address",
+      "ConfirmEmail": "Confirmation email",
+      "Tag": "Tag",
+      "DisplayName": "Display name",
+      "Slug": "Workspace slug",
+      "Seats": "Seat count"
+    }
+  },
+  "custom": {
+    "validation": {
+      "email": "Custom prefixed email error for {Property}."
+    }
+  }
+}

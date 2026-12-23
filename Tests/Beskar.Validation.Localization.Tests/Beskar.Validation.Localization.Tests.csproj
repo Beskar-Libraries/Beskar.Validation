@@ -13,6 +13,10 @@
    </ItemGroup>
 
    <ItemGroup>
+      <AdditionalFiles Include="Locales\**\*.json" />
+   </ItemGroup>
+
+   <ItemGroup>
       <PackageReference Include="Beskar.Localization" />
       <PackageReference Include="Beskar.Localization.Contracts" />
       <PackageReference Include="Beskar.Memory" />
