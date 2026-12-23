@@ -192,6 +192,11 @@ public static class ValidationFinancialHelpers
          return false;
       }
 
+      if (value == 0d)
+      {
+         return true;
+      }
+
       var quotient = value / step;
 
       if (!double.IsFinite(quotient))
@@ -200,7 +205,12 @@ public static class ValidationFinancialHelpers
       }
 
       var nearest = Math.Round(quotient);
-      return Math.Abs(quotient - nearest) <= 1e-9;
+      var residual = Math.Abs(Math.FusedMultiplyAdd(-nearest, step, value));
+      var absStep = Math.Abs(step);
+      var scale = Math.Max(Math.Abs(value), Math.Abs(nearest * step));
+      var tolerance = Math.Min(absStep * 1e-6d, scale * 1e-12d);
+
+      return residual <= tolerance;
    }
 
    /// <summary>Checks whether <paramref name="value"/> is an exact integer multiple of <paramref name="step"/>.</summary>

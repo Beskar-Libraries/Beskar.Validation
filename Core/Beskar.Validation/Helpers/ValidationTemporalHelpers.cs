@@ -93,8 +93,9 @@ public static class ValidationTemporalHelpers
 
    private static DateTimeOffset AddSecondsClamped(DateTimeOffset value, long seconds)
    {
-      var maxDeltaTicks = DateTimeOffset.MaxValue.UtcTicks - value.UtcTicks;
-      var minDeltaTicks = DateTimeOffset.MinValue.UtcTicks - value.UtcTicks;
+      var utc = value.ToUniversalTime();
+      var maxDeltaTicks = DateTimeOffset.MaxValue.UtcTicks - utc.UtcTicks;
+      var minDeltaTicks = DateTimeOffset.MinValue.UtcTicks - utc.UtcTicks;
 
       if (seconds > maxDeltaTicks / TimeSpan.TicksPerSecond)
       {
@@ -106,7 +107,7 @@ public static class ValidationTemporalHelpers
          return DateTimeOffset.MinValue;
       }
 
-      return value.AddTicks(seconds * TimeSpan.TicksPerSecond);
+      return utc.AddTicks(seconds * TimeSpan.TicksPerSecond);
    }
 
    private static DateTimeOffset ToUtcOffset(DateTime value)

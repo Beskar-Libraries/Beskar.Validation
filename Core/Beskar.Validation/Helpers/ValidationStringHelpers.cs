@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -13,8 +12,6 @@ namespace Beskar.Validation.Helpers;
 /// </summary>
 public static class ValidationStringHelpers
 {
-   private static readonly FrozenSet<string> KnownIsoCountryCodes = BuildKnownCountryCodes();
-   private static readonly FrozenSet<string> KnownIsoCurrencyCodes = BuildKnownCurrencyCodes();
 
    /// <summary>Measures the length of <paramref name="value"/> in UTF-16 code units, UTF-8 bytes, or Unicode scalar runes.</summary>
    public static int MeasureLength(ReadOnlySpan<char> value, StringLengthMode mode)
@@ -57,21 +54,30 @@ public static class ValidationStringHelpers
    /// <summary>Validates that every character is an alphabetic letter.</summary>
    public static bool IsAlpha(ReadOnlySpan<char> value, bool allowUnicode)
    {
-      for (var i = 0; i < value.Length; i++)
+      if (!allowUnicode)
       {
-         var c = value[i];
-
-         if (allowUnicode)
+         for (var i = 0; i < value.Length; i++)
          {
-            if (!char.IsLetter(c))
+            if (!char.IsAsciiLetter(value[i]))
             {
                return false;
             }
          }
-         else if (!char.IsAsciiLetter(c))
+
+         return true;
+      }
+
+      var index = 0;
+
+      while (index < value.Length)
+      {
+         if (Rune.DecodeFromUtf16(value[index..], out var rune, out var charsConsumed) != OperationStatus.Done
+            || !Rune.IsLetter(rune))
          {
             return false;
          }
+
+         index += charsConsumed;
       }
 
       return true;
@@ -80,21 +86,30 @@ public static class ValidationStringHelpers
    /// <summary>Validates that every character is a letter or decimal digit.</summary>
    public static bool IsAlphaNumeric(ReadOnlySpan<char> value, bool allowUnicode)
    {
-      for (var i = 0; i < value.Length; i++)
+      if (!allowUnicode)
       {
-         var c = value[i];
-
-         if (allowUnicode)
+         for (var i = 0; i < value.Length; i++)
          {
-            if (!char.IsLetterOrDigit(c))
+            if (!char.IsAsciiLetterOrDigit(value[i]))
             {
                return false;
             }
          }
-         else if (!char.IsAsciiLetterOrDigit(c))
+
+         return true;
+      }
+
+      var index = 0;
+
+      while (index < value.Length)
+      {
+         if (Rune.DecodeFromUtf16(value[index..], out var rune, out var charsConsumed) != OperationStatus.Done
+            || !Rune.IsLetterOrDigit(rune))
          {
             return false;
          }
+
+         index += charsConsumed;
       }
 
       return true;
@@ -177,9 +192,12 @@ public static class ValidationStringHelpers
          return false;
       }
 
-      if (requiredVersion is >= 1 and <= 8 && value.Version != requiredVersion)
+      if (requiredVersion is >= 1 and <= 8)
       {
-         return false;
+         if (value.Version != requiredVersion || (value.Variant & 0xC) != 0x8)
+         {
+            return false;
+         }
       }
 
       return true;
@@ -332,7 +350,7 @@ public static class ValidationStringHelpers
    /// <summary>Validates well-formed JSON using a zero-reflection <see cref="Utf8JsonReader"/> pass.</summary>
    public static bool IsValidJson(ReadOnlySpan<char> value, bool requireObject, int maxDepth)
    {
-      if (value.Length == 0)
+      if (value.Length == 0 || HasUnpairedSurrogate(value))
       {
          return false;
       }
@@ -494,26 +512,16 @@ public static class ValidationStringHelpers
          {
             return false;
          }
+
+         c0 = char.ToUpperInvariant(c0);
+         c1 = char.ToUpperInvariant(c1);
       }
       else if (!char.IsAsciiLetterUpper(c0) || !char.IsAsciiLetterUpper(c1))
       {
          return false;
       }
 
-      if (KnownIsoCountryCodes.Count > 0)
-      {
-         return KnownIsoCountryCodes.GetAlternateLookup<ReadOnlySpan<char>>().Contains(value);
-      }
-
-      c0 = char.ToUpperInvariant(c0);
-      c1 = char.ToUpperInvariant(c1);
-
-      if (c0 == 'X' || (c0 == 'Q' && c1 >= 'M' && c1 <= 'Z') || (c0 == 'A' && c1 == 'A') || (c0 == 'Z' && c1 == 'Z'))
-      {
-         return false;
-      }
-
-      return true;
+      return IsoCodeTables.IsKnownCountryCode(c0, c1);
    }
 
    /// <summary>Validates ISO 4217 three-letter currency code against assigned currency codes.</summary>
@@ -541,12 +549,7 @@ public static class ValidationStringHelpers
          }
       }
 
-      if (KnownIsoCurrencyCodes.Count > 0)
-      {
-         return KnownIsoCurrencyCodes.GetAlternateLookup<ReadOnlySpan<char>>().Contains(value);
-      }
-
-      return true;
+      return IsoCodeTables.IsKnownCurrencyCode(value);
    }
 
    /// <summary>Validates a BCP-47 language tag (primary subtag plus optional script, region, and variant subtags).</summary>
@@ -559,6 +562,9 @@ public static class ValidationStringHelpers
 
       var start = 0;
       var subtagIndex = 0;
+      var inPrivateUse = false;
+      var expectingSingletonPayload = false;
+      ulong seenExtensionSingletons = 0;
 
       while (start <= value.Length)
       {
@@ -582,9 +588,49 @@ public static class ValidationStringHelpers
                return false;
             }
          }
-         else if (!IsAlphaNumeric(segment, allowUnicode: false))
+         else
          {
-            return false;
+            if (!IsAlphaNumeric(segment, allowUnicode: false))
+            {
+               return false;
+            }
+
+            if (inPrivateUse)
+            {
+               expectingSingletonPayload = false;
+            }
+            else if (segment.Length == 1)
+            {
+               if (expectingSingletonPayload)
+               {
+                  return false;
+               }
+
+               var singletonChar = char.ToLowerInvariant(segment[0]);
+
+               if (singletonChar == 'x')
+               {
+                  inPrivateUse = true;
+               }
+               else
+               {
+                  var bitIndex = singletonChar >= 'a' ? (singletonChar - 'a') + 10 : singletonChar - '0';
+                  var bit = 1UL << bitIndex;
+
+                  if ((seenExtensionSingletons & bit) != 0UL)
+                  {
+                     return false;
+                  }
+
+                  seenExtensionSingletons |= bit;
+               }
+
+               expectingSingletonPayload = true;
+            }
+            else
+            {
+               expectingSingletonPayload = false;
+            }
          }
 
          if (dash < 0)
@@ -601,7 +647,7 @@ public static class ValidationStringHelpers
          }
       }
 
-      return true;
+      return !expectingSingletonPayload;
    }
 
    private static int CountRunes(ReadOnlySpan<char> value)
@@ -666,76 +712,28 @@ public static class ValidationStringHelpers
       return c == '-' ? 62 : 63;
    }
 
-   private static FrozenSet<string> BuildKnownCountryCodes()
+   private static bool HasUnpairedSurrogate(ReadOnlySpan<char> value)
    {
-      var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-      foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures))
+      for (var i = 0; i < value.Length; i++)
       {
-         if (string.IsNullOrEmpty(culture.Name))
-         {
-            continue;
-         }
+         var c = value[i];
 
-         try
+         if (char.IsHighSurrogate(c))
          {
-            var region = new RegionInfo(culture.Name);
-            var iso = region.TwoLetterISORegionName;
-
-            if (iso.Length == 2 && char.IsAsciiLetter(iso[0]) && char.IsAsciiLetter(iso[1]))
+            if (i + 1 >= value.Length || !char.IsLowSurrogate(value[i + 1]))
             {
-               codes.Add(iso.ToUpperInvariant());
+               return true;
             }
+
+            i++;
          }
-         catch (ArgumentException)
+         else if (char.IsLowSurrogate(c))
          {
-            // ignored
+            return true;
          }
       }
 
-      return codes.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-   }
-
-   private static FrozenSet<string> BuildKnownCurrencyCodes()
-   {
-      var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-      foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures))
-      {
-         if (string.IsNullOrEmpty(culture.Name))
-         {
-            continue;
-         }
-
-         try
-         {
-            var region = new RegionInfo(culture.Name);
-            var iso = region.ISOCurrencySymbol;
-
-            if (iso.Length == 3
-               && char.IsAsciiLetter(iso[0])
-               && char.IsAsciiLetter(iso[1])
-               && char.IsAsciiLetter(iso[2]))
-            {
-               codes.Add(iso.ToUpperInvariant());
-            }
-         }
-         catch (ArgumentException)
-         {
-            // ignored
-         }
-      }
-
-      if (codes.Count > 0)
-      {
-         codes.Add("XAU");
-         codes.Add("XAG");
-         codes.Add("XPT");
-         codes.Add("XPD");
-         codes.Add("XDR");
-      }
-
-      return codes.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+      return false;
    }
 
    private static bool TryReadSemVerNumeric(ReadOnlySpan<char> value, ref int pos)

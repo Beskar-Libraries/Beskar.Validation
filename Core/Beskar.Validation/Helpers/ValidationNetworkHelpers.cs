@@ -263,7 +263,7 @@ public static class ValidationNetworkHelpers
       bool disallowPrivate,
       bool disallowMulticast)
    {
-      if (value.Length == 0 || value.IndexOf('%') >= 0)
+      if (value.Length == 0 || value.IndexOfAny('%', '[', ']') >= 0)
       {
          return false;
       }
@@ -350,9 +350,21 @@ public static class ValidationNetworkHelpers
          return false;
       }
 
+      if (value[0] is not ('+' or '(') && !char.IsAsciiDigit(value[0]))
+      {
+         return false;
+      }
+
+      if (value[^1] != ')' && !char.IsAsciiDigit(value[^1]))
+      {
+         return false;
+      }
+
+      var hasPlus = value[0] == '+';
       var digits = 0;
       var inParens = false;
       var digitsInCurrentParens = 0;
+      var prevSeparator = false;
 
       for (var i = 0; i < value.Length; i++)
       {
@@ -360,7 +372,13 @@ public static class ValidationNetworkHelpers
 
          if (char.IsAsciiDigit(c))
          {
+            if (digits == 0 && hasPlus && c == '0')
+            {
+               return false;
+            }
+
             digits++;
+            prevSeparator = false;
 
             if (inParens)
             {
@@ -373,6 +391,8 @@ public static class ValidationNetworkHelpers
             {
                return false;
             }
+
+            prevSeparator = false;
          }
          else if (c == '(')
          {
@@ -383,6 +403,7 @@ public static class ValidationNetworkHelpers
 
             inParens = true;
             digitsInCurrentParens = 0;
+            prevSeparator = false;
          }
          else if (c == ')')
          {
@@ -392,14 +413,24 @@ public static class ValidationNetworkHelpers
             }
 
             inParens = false;
+            prevSeparator = false;
          }
-         else if (c is not (' ' or '-' or '.'))
+         else if (c is ' ' or '-' or '.')
+         {
+            if (prevSeparator || (i == 1 && hasPlus))
+            {
+               return false;
+            }
+
+            prevSeparator = true;
+         }
+         else
          {
             return false;
          }
       }
 
-      return !inParens && digits is >= 7 and <= 15;
+      return !inParens && !prevSeparator && digits is >= 7 and <= 15;
    }
 
    private static bool AuthorityContainsAtSign(ReadOnlySpan<char> value)
@@ -483,10 +514,13 @@ public static class ValidationNetworkHelpers
    {
       if (address.IsIPv4MappedToIPv6)
       {
-         return IPAddress.IsLoopback(address.MapToIPv4());
+         var mapped = address.MapToIPv4();
+         return IPAddress.IsLoopback(mapped) || mapped.Equals(IPAddress.Any);
       }
 
-      if (IPAddress.IsLoopback(address))
+      if (IPAddress.IsLoopback(address)
+         || address.Equals(IPAddress.Any)
+         || address.Equals(IPAddress.IPv6Any))
       {
          return true;
       }
@@ -496,29 +530,48 @@ public static class ValidationNetworkHelpers
          Span<byte> b = stackalloc byte[16];
          address.TryWriteBytes(b, out _);
 
-         if (IsAllZero(b[..12]) && b[12] == 127)
+         if (IsAllZero(b[..12]) && IsEmbeddedLoopbackOrUnspecifiedIPv4(b[12..]))
          {
             return true;
          }
 
-         if (IsAllZero(b[..8]) && b[8] == 0xFF && b[9] == 0xFF && b[10] == 0 && b[11] == 0 && b[12] == 127)
+         if (IsAllZero(b[..8]) && b[8] == 0xFF && b[9] == 0xFF && b[10] == 0 && b[11] == 0
+            && IsEmbeddedLoopbackOrUnspecifiedIPv4(b[12..]))
          {
             return true;
          }
 
-         if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B && IsAllZero(b.Slice(4, 8)) && b[12] == 127)
+         if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B
+            && (IsAllZero(b.Slice(4, 8)) || (b[4] == 0x00 && b[5] == 0x01))
+            && IsEmbeddedLoopbackOrUnspecifiedIPv4(b[12..]))
          {
             return true;
          }
 
-         if (b[0] == 0x20 && b[1] == 0x02 && b[2] == 127)
+         if (b[0] == 0x20 && b[1] == 0x02 && IsEmbeddedLoopbackOrUnspecifiedIPv4(b.Slice(2, 4)))
          {
             return true;
+         }
+
+         if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x00)
+         {
+            var c0 = (byte)~b[12];
+            var c1 = (byte)~b[13];
+            var c2 = (byte)~b[14];
+            var c3 = (byte)~b[15];
+
+            if (c0 == 127 || (c0 == 0 && c1 == 0 && c2 == 0 && c3 == 0))
+            {
+               return true;
+            }
          }
       }
 
       return false;
    }
+
+   private static bool IsEmbeddedLoopbackOrUnspecifiedIPv4(ReadOnlySpan<byte> ipv4)
+      => ipv4[0] == 127 || (ipv4[0] == 0 && ipv4[1] == 0 && ipv4[2] == 0 && ipv4[3] == 0);
 
    private static bool IsPrivateOrReserved(IPAddress address)
    {
@@ -585,6 +638,21 @@ public static class ValidationNetworkHelpers
          }
 
          if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8)
+         {
+            return true;
+         }
+
+         if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && ((b[3] & 0xF0) == 0x10 || (b[3] & 0xF0) == 0x20))
+         {
+            return true;
+         }
+
+         if (b[0] == 0x3F && b[1] == 0xFF && (b[2] & 0xF0) == 0x00)
+         {
+            return true;
+         }
+
+         if (b[0] == 0x5F && b[1] == 0x00)
          {
             return true;
          }
