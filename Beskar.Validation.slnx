@@ -14,6 +14,19 @@
       <File Path="README.md" />
       <File Path="SECURITY.md" />
    </Folder>
+   <Folder Name="/Documentation/">
+      <File Path="Documentation/README.md" />
+   </Folder>
+   <Folder Name="/Documentation/Core/">
+      <File Path="Documentation/Core/Engine-And-Source-Generator.md" />
+      <File Path="Documentation/Core/Patch-Optional-And-Rfc7807.md" />
+      <File Path="Documentation/Core/Security-And-NativeAOT.md" />
+      <File Path="Documentation/Core/Validation-Attributes-Reference.md" />
+   </Folder>
+   <Folder Name="/Documentation/Adapters/">
+      <File Path="Documentation/Adapters/AspNetCore.md" />
+      <File Path="Documentation/Adapters/Pipelines.md" />
+   </Folder>
    <Folder Name="/Core/">
       <Project Path="Core/Beskar.Validation.Contracts/Beskar.Validation.Contracts.csproj" />
       <Project Path="Core/Beskar.Validation/Beskar.Validation.csproj" />
