@@ -1,0 +1,36 @@
+namespace Beskar.Validation.Generator.Models;
+
+internal enum ValueCategorySpec : byte
+{
+   Other = 0,
+   String = 1,
+   Boolean = 2,
+   SignedInt = 3,
+   UnsignedInt = 4,
+   Float = 5,
+   Double = 6,
+   Half = 7,
+   Decimal = 8,
+   Guid = 9,
+   DateTime = 10,
+   DateTimeOffset = 11,
+   DateOnly = 12,
+   TimeOnly = 13,
+   TimeSpan = 14,
+   Enum = 15,
+   FlagsEnum = 16,
+   FastEnum = 17,
+   TypeSafeIdGuid = 18,
+   TypeSafeIdSigned = 19,
+   TypeSafeIdUnsigned = 20,
+   TypeSafeIdOther = 21,
+   Char = 22,
+   Array = 23,
+   List = 24,
+   ReadOnlyList = 25,
+   Collection = 26,
+   Enumerable = 27,
+   Dictionary = 28,
+   ReadOnlyMemory = 29,
+   Memory = 30
+}
