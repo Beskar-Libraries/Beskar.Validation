@@ -69,7 +69,7 @@ public sealed class BeskarValidationBuilder
    {
       Services.TryAddSingleton<IValidator<T>>(static sp =>
       {
-         var baseOptions = ResolveBaseOptions(sp);
+         var baseOptions = sp.GetBeskarValidationDefaults();
 
          return new StaticValidator<T>(
             sp.GetService<IValidationLocalizer>(),
@@ -79,7 +79,7 @@ public sealed class BeskarValidationBuilder
 
       Services.TryAddScoped<IAsyncValidator<T>>(static sp =>
       {
-         var baseOptions = ResolveBaseOptions(sp);
+         var baseOptions = sp.GetBeskarValidationDefaults();
 
          return new CompositeAsyncValidator<T>(
             sp.GetRequiredService<IValidator<T>>(),
@@ -90,17 +90,5 @@ public sealed class BeskarValidationBuilder
       });
 
       return this;
-   }
-
-   private static ValidationOptions ResolveBaseOptions(IServiceProvider sp)
-   {
-      var baseOptions = sp.GetService<ValidationDefaultsHolder>()?.Options ?? ValidationOptions.Default;
-
-      if (baseOptions.TimeProvider is null && sp.GetService<TimeProvider>() is { } diClock)
-      {
-         baseOptions = baseOptions with { TimeProvider = diClock };
-      }
-
-      return baseOptions;
    }
 }

@@ -19,7 +19,8 @@ public static class ValidationEndpointConventionBuilderExtensions
       {
          ArgumentNullException.ThrowIfNull(builder);
 
-         return builder.AddEndpointFilter(new BeskarValidationEndpointFilter<TRequest>(options));
+         return builder.AddEndpointFilterFactory((factoryContext, next) =>
+            BeskarValidationEndpointFilter<TRequest>.CreateFilterDelegate(factoryContext.MethodInfo, options, next));
       }
    }
 
@@ -31,7 +32,8 @@ public static class ValidationEndpointConventionBuilderExtensions
       {
          ArgumentNullException.ThrowIfNull(builder);
 
-         return builder.AddEndpointFilter(new BeskarValidationEndpointFilter<TRequest>(options));
+         return builder.AddEndpointFilterFactory((factoryContext, next) =>
+            BeskarValidationEndpointFilter<TRequest>.CreateFilterDelegate(factoryContext.MethodInfo, options, next));
       }
    }
 }

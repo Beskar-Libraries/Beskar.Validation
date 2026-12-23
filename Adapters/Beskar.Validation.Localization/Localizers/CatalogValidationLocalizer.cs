@@ -60,11 +60,13 @@ public sealed class CatalogValidationLocalizer : IValidationLocalizer
 
       var ambient = _options.UseAmbientContext ? _contextAccessor?.Current : null;
 
-      var localeSpan = !string.IsNullOrWhiteSpace(language)
-         ? language.AsSpan().Trim()
+      var resolvedLanguage = !string.IsNullOrWhiteSpace(language)
+         ? language.Trim()
          : ambient is not null && !ambient.Locale.IsEmpty
-            ? ambient.Locale.Canonical.AsSpan()
-            : ReadOnlySpan<char>.Empty;
+            ? ambient.Locale.Canonical
+            : string.Empty;
+
+      var localeSpan = resolvedLanguage.AsSpan();
 
       var scopeSpan = !string.IsNullOrEmpty(ambient?.ScopeId)
          ? ambient.ScopeId.AsSpan()
@@ -115,7 +117,7 @@ public sealed class CatalogValidationLocalizer : IValidationLocalizer
       }
 
       return _fallback is not null
-         ? _fallback.Format(language, code, defaultMessage, in args)
+         ? _fallback.Format(resolvedLanguage, code, defaultMessage, in args) ?? defaultMessage
          : defaultMessage;
    }
 

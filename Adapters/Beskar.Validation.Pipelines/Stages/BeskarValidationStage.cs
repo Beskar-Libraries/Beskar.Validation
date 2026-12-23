@@ -47,9 +47,16 @@ public sealed class BeskarValidationStage<TRequest, TResponse> : IPipelineStage<
       CancellationToken ct)
       where TNext : struct, IPipelineNext<TRequest, TResponse>
    {
+      ct.ThrowIfCancellationRequested();
+
       if (request is null)
       {
-         return ValueTask.FromResult(ValidationStageFailureHelper.CreateNullRequestFailure<TResponse>(context, _options));
+         return ValueTask.FromResult(ValidationStageFailureHelper.CreateNullRequestFailure<TResponse>(
+            ModelName,
+            context,
+            _options,
+            _localizer,
+            _observer));
       }
 
       var effectiveFailureMode = _options.FailureMode

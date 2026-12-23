@@ -12,6 +12,8 @@ public sealed class AspNetValidationOptions
 {
    private const int MaxAcceptLanguageEntries = 16;
 
+   private ValidationOptions _validationOptions = ValidationOptions.Default;
+
    /// <summary>HTTP status code emitted for validation failures (defaults to 400 Bad Request).</summary>
    public int DefaultStatusCode { get; set; } = StatusCodes.Status400BadRequest;
 
@@ -43,7 +45,17 @@ public sealed class AspNetValidationOptions
    public bool NegotiateAcceptLanguage { get; set; } = true;
 
    /// <summary>Default validation engine options applied by endpoint filters and HTTP binding helpers.</summary>
-   public ValidationOptions ValidationOptions { get; set; } = ValidationOptions.Default;
+   public ValidationOptions ValidationOptions
+   {
+      get => _validationOptions;
+      set
+      {
+         _validationOptions = value;
+         HasExplicitValidationOptions = true;
+      }
+   }
+
+   internal bool HasExplicitValidationOptions { get; private set; }
 
    /// <summary>Builds per-request <see cref="ValidationProblemOptions"/> populated from <paramref name="httpContext"/>.</summary>
    public ValidationProblemOptions BuildProblemOptions(HttpContext httpContext)

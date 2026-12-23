@@ -71,6 +71,9 @@ public static class ValidationHttpExtensions
 
          var services = http.RequestServices;
          var effectiveAspNet = aspNetOptions ?? services?.GetService<AspNetValidationOptions>();
+         var localizer = services?.GetService<IValidationLocalizer>();
+         var observer = services?.GetService<IValidationObserver>();
+         var effectiveOpts = ValidationHttpHelper.ResolveValidationOptions<T>(http, effectiveAspNet, in validationOptions);
          T? model;
 
          try
@@ -79,14 +82,17 @@ public static class ValidationHttpExtensions
          }
          catch (JsonException ex)
          {
-            var message = effectiveAspNet?.ExposeJsonExceptionDetails == true
+            var defaultMessage = effectiveAspNet?.ExposeJsonExceptionDetails == true
                ? $"Request JSON payload could not be parsed: {ex.Message}"
                : "Request JSON payload is malformed.";
 
-            var failure = new ValidationFailure(new ValidationError(
-               string.Empty,
+            var failure = ValidationHttpHelper.CreateLocalizedFailure(
+               localizer,
+               observer,
+               typeof(T).Name,
+               effectiveOpts.Language ?? string.Empty,
                "validation.json.malformed",
-               message));
+               defaultMessage);
 
             await http.WriteValidationProblemAsync(failure, effectiveAspNet, ct).ConfigureAwait(false);
             return (false, default);
@@ -94,18 +100,17 @@ public static class ValidationHttpExtensions
 
          if (model is null)
          {
-            var failure = new ValidationFailure(new ValidationError(
-               string.Empty,
+            var failure = ValidationHttpHelper.CreateLocalizedFailure(
+               localizer,
+               observer,
+               typeof(T).Name,
+               effectiveOpts.Language ?? string.Empty,
                ValidationErrorCodes.NullInstance,
-               "Request body cannot be null."));
+               "Request body cannot be null.");
 
             await http.WriteValidationProblemAsync(failure, effectiveAspNet, ct).ConfigureAwait(false);
             return (false, default);
          }
-
-         var localizer = services?.GetService<IValidationLocalizer>();
-         var observer = services?.GetService<IValidationObserver>();
-         var effectiveOpts = ValidationHttpHelper.ResolveValidationOptions(http, effectiveAspNet, in validationOptions);
 
          using (var result = ValidationRunner.Validate(in model, in effectiveOpts, localizer))
          {

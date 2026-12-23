@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Beskar.Memory.Results;
-using Beskar.Validation.Contracts.Enums;
 using Beskar.Validation.Contracts.Interfaces;
 using Beskar.Validation.Contracts.Models;
 
@@ -18,9 +17,7 @@ public static class ValidationRunner
       IValidationLocalizer? localizer = null)
       where T : IStaticValidatable<T>
    {
-      var effectiveOptions = !options.HasExplicitFailureMode && T.DefaultFailureMode != ValidationFailureMode.CollectAll
-         ? options with { FailureMode = T.DefaultFailureMode }
-         : options;
+      var effectiveOptions = options.WithModelDefaults<T>();
 
       var context = new ValidationContext(in effectiveOptions, localizer);
 

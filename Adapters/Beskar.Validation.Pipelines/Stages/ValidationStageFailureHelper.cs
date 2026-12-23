@@ -14,16 +14,36 @@ internal static class ValidationStageFailureHelper
 {
    /// <summary>Creates a short-circuited failure response for a <see langword="null"/> pipeline request.</summary>
    public static TResponse CreateNullRequestFailure<TResponse>(
+      string modelName,
       PipelineContext context,
-      PipelineValidationOptions options)
+      PipelineValidationOptions options,
+      IValidationLocalizer? localizer,
+      IValidationObserver? observer)
       where TResponse : IPipelineFailureFactory<TResponse>
    {
       context.SuppressRetry = true;
-      var nullError = new ValidationError(string.Empty, ValidationErrorCodes.NullInstance, "The validated request cannot be null.");
+
+      const string defaultMessage = "The validated request cannot be null.";
+      var message = defaultMessage;
+
+      if (localizer is not null)
+      {
+         var args = default(ValidationMessageArgs);
+         message = localizer.Format(
+            context.Language ?? string.Empty,
+            ValidationErrorCodes.NullInstance,
+            defaultMessage,
+            in args) ?? defaultMessage;
+      }
+
+      var nullError = new ValidationError(string.Empty, ValidationErrorCodes.NullInstance, message);
+      var failure = new ValidationFailure(in nullError);
+
+      NotifyObserver(observer, modelName, failure.AsSpan(), failure.IsTruncated);
 
       if (options.StoreFailureInContext)
       {
-         context.SetItem(PipelineValidationContextKeys.ValidationFailure, new ValidationFailure(in nullError));
+         context.SetItem(PipelineValidationContextKeys.ValidationFailure, failure);
       }
 
       var pipelineNullError = PipelineError.Validation(nullError.Code, nullError.Message);
@@ -40,18 +60,7 @@ internal static class ValidationStageFailureHelper
       where TResponse : IPipelineFailureFactory<TResponse>
    {
       context.SuppressRetry = true;
-
-      if (observer is not null)
-      {
-         try
-         {
-            observer.OnValidationFailed(modelName, result.Errors, result.IsTruncated);
-         }
-         catch
-         {
-            // ignored
-         }
-      }
+      NotifyObserver(observer, modelName, result.Errors, result.IsTruncated);
 
       var failure = result.ToFailure();
 
@@ -68,5 +77,26 @@ internal static class ValidationStageFailureHelper
 
       var pipelineError = PipelineError.Validation(code, message);
       return TResponse.FromError(in pipelineError);
+   }
+
+   private static void NotifyObserver(
+      IValidationObserver? observer,
+      string modelName,
+      ReadOnlySpan<ValidationError> errors,
+      bool isTruncated)
+   {
+      if (observer is null)
+      {
+         return;
+      }
+
+      try
+      {
+         observer.OnValidationFailed(modelName, errors, isTruncated);
+      }
+      catch
+      {
+         // ignored
+      }
    }
 }

@@ -48,7 +48,12 @@ public sealed class BeskarAsyncValidationStage<TRequest, TResponse> : IPipelineS
 
       if (request is null)
       {
-         return ValidationStageFailureHelper.CreateNullRequestFailure<TResponse>(context, _options);
+         return ValidationStageFailureHelper.CreateNullRequestFailure<TResponse>(
+            ModelName,
+            context,
+            _options,
+            _localizer,
+            _observer);
       }
 
       var effectiveFailureMode = _options.FailureMode

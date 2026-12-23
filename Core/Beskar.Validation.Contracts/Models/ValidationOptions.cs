@@ -1,4 +1,5 @@
 using Beskar.Validation.Contracts.Enums;
+using Beskar.Validation.Contracts.Interfaces;
 
 namespace Beskar.Validation.Contracts.Models;
 
@@ -95,4 +96,58 @@ public readonly record struct ValidationOptions
 
    /// <summary>Gets the effective <see cref="System.TimeProvider"/>.</summary>
    public TimeProvider EffectiveTimeProvider => TimeProvider ?? TimeProvider.System;
+
+   /// <summary>Merges <paramref name="overrides"/> over this instance while preserving explicit opt-outs.</summary>
+   public ValidationOptions MergeWith(in ValidationOptions overrides)
+   {
+      if (overrides == default)
+      {
+         return this;
+      }
+
+      var merged = new ValidationOptions
+      {
+         MaxErrors = overrides.MaxErrors > 0 ? overrides.MaxErrors : MaxErrors,
+         MaxDepth = overrides.MaxDepth > 0 ? overrides.MaxDepth : MaxDepth,
+         RuleSet = overrides.RuleSet ?? RuleSet,
+         Language = string.IsNullOrWhiteSpace(overrides.Language) ? Language : overrides.Language,
+         TimeProvider = overrides.TimeProvider ?? TimeProvider
+      };
+
+      if (overrides.HasExplicitFailureMode)
+      {
+         merged = merged with { FailureMode = overrides.FailureMode };
+      }
+      else if (HasExplicitFailureMode)
+      {
+         merged = merged with { FailureMode = FailureMode };
+      }
+
+      if (overrides.HasExplicitIncludeAttemptedValues)
+      {
+         merged = merged with { IncludeAttemptedValues = overrides.IncludeAttemptedValues };
+      }
+      else if (HasExplicitIncludeAttemptedValues)
+      {
+         merged = merged with { IncludeAttemptedValues = IncludeAttemptedValues };
+      }
+
+      if (overrides.HasExplicitTreatWarningsAsErrors)
+      {
+         merged = merged with { TreatWarningsAsErrors = overrides.TreatWarningsAsErrors };
+      }
+      else if (HasExplicitTreatWarningsAsErrors)
+      {
+         merged = merged with { TreatWarningsAsErrors = TreatWarningsAsErrors };
+      }
+
+      return merged;
+   }
+
+   /// <summary>Applies <typeparamref name="T"/>'s default failure mode when no explicit failure mode was configured.</summary>
+   public ValidationOptions WithModelDefaults<T>()
+      where T : IStaticValidatable<T>
+      => !HasExplicitFailureMode && T.DefaultFailureMode != ValidationFailureMode.CollectAll
+         ? this with { FailureMode = T.DefaultFailureMode }
+         : this;
 }
