@@ -15,6 +15,10 @@ public readonly record struct ValidationOptions
 
    private readonly ValidationFailureMode _failureMode;
    private readonly bool _hasExplicitFailureMode;
+   private readonly bool _includeAttemptedValues;
+   private readonly bool _hasExplicitIncludeAttemptedValues;
+   private readonly bool _treatWarningsAsErrors;
+   private readonly bool _hasExplicitTreatWarningsAsErrors;
 
    /// <summary>Shared default validation options.</summary>
    public static ValidationOptions Default => new()
@@ -53,10 +57,32 @@ public readonly record struct ValidationOptions
    public TimeProvider? TimeProvider { get; init; }
 
    /// <summary>When <see langword="true"/>, records non-sensitive attempted values on errors; defaults to <see langword="false"/> to prevent PII leakage.</summary>
-   public bool IncludeAttemptedValues { get; init; }
+   public bool IncludeAttemptedValues
+   {
+      get => _includeAttemptedValues;
+      init
+      {
+         _includeAttemptedValues = value;
+         _hasExplicitIncludeAttemptedValues = true;
+      }
+   }
+
+   /// <summary>Whether <see cref="IncludeAttemptedValues"/> was explicitly configured by the caller.</summary>
+   public bool HasExplicitIncludeAttemptedValues => _hasExplicitIncludeAttemptedValues;
 
    /// <summary>When <see langword="true"/>, treats <see cref="ValidationSeverity.Warning"/> findings as blocking errors.</summary>
-   public bool TreatWarningsAsErrors { get; init; }
+   public bool TreatWarningsAsErrors
+   {
+      get => _treatWarningsAsErrors;
+      init
+      {
+         _treatWarningsAsErrors = value;
+         _hasExplicitTreatWarningsAsErrors = true;
+      }
+   }
+
+   /// <summary>Whether <see cref="TreatWarningsAsErrors"/> was explicitly configured by the caller.</summary>
+   public bool HasExplicitTreatWarningsAsErrors => _hasExplicitTreatWarningsAsErrors;
 
    /// <summary>Gets the effective bounded maximum error count.</summary>
    public int EffectiveMaxErrors => MaxErrors > 0 ? MaxErrors : DefaultMaxErrors;

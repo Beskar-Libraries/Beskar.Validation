@@ -47,6 +47,7 @@ public static class ValidationRuntimeHelpers
          return;
       }
 
+      var memberScope = context.EnterNestedScope();
       context.PushProperty(propertyName);
 
       try
@@ -56,6 +57,7 @@ public static class ValidationRuntimeHelpers
       finally
       {
          context.PopSegment();
+         context.ExitNestedScope(memberScope);
          context.ExitDepth();
       }
    }
@@ -77,6 +79,8 @@ public static class ValidationRuntimeHelpers
          return;
       }
 
+      var memberScope = context.EnterNestedScope();
+
       try
       {
          value.Validate(ref context);
@@ -84,6 +88,7 @@ public static class ValidationRuntimeHelpers
       finally
       {
          context.PopSegment();
+         context.ExitNestedScope(memberScope);
          context.ExitDepth();
       }
    }
@@ -105,6 +110,8 @@ public static class ValidationRuntimeHelpers
          return;
       }
 
+      var memberScope = context.EnterNestedScope();
+
       try
       {
          value.Validate(ref context);
@@ -112,6 +119,7 @@ public static class ValidationRuntimeHelpers
       finally
       {
          context.PopSegment();
+         context.ExitNestedScope(memberScope);
          context.ExitDepth();
       }
    }

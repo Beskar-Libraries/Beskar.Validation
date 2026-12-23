@@ -25,6 +25,7 @@ public ref struct ValidationContext
    private int _pathLength;
    private int _depth;
    private int _errorCount;
+   private int _blockingErrorCount;
    private int _memberErrorCount;
    private bool _hasBlockingErrors;
    private bool _isTruncated;
@@ -49,6 +50,7 @@ public ref struct ValidationContext
       _pathLength = 0;
       _depth = 0;
       _errorCount = 0;
+      _blockingErrorCount = 0;
       _memberErrorCount = 0;
       _hasBlockingErrors = false;
       _isTruncated = false;
@@ -96,6 +98,14 @@ public ref struct ValidationContext
    /// <summary>Resets per-member failure tracking before validating a new property.</summary>
    public void BeginMember()
       => _memberErrorCount = 0;
+
+   /// <summary>Saves the active outer member failure scope before entering a nested validation pass.</summary>
+   public readonly ValidationMemberScope EnterNestedScope()
+      => new(_memberErrorCount, _blockingErrorCount);
+
+   /// <summary>Restores the outer member failure scope while propagating any blocking errors recorded inside the nested pass.</summary>
+   public void ExitNestedScope(ValidationMemberScope scope)
+      => _memberErrorCount = scope.MemberErrorCount + (_blockingErrorCount - scope.BlockingErrorCount);
 
    /// <summary>Attempts to enter a nested object or collection scope, emitting <c>validation.max_depth</c> when the limit is exceeded.</summary>
    public bool TryEnterDepth(string propertyName)
@@ -173,6 +183,8 @@ public ref struct ValidationContext
          if (isBlocking)
          {
             _hasBlockingErrors = true;
+            _blockingErrorCount++;
+            _memberErrorCount++;
          }
 
          return;
@@ -215,6 +227,7 @@ public ref struct ValidationContext
       if (isBlocking)
       {
          _hasBlockingErrors = true;
+         _blockingErrorCount++;
          _memberErrorCount++;
       }
    }
@@ -230,6 +243,8 @@ public ref struct ValidationContext
          if (isBlocking)
          {
             _hasBlockingErrors = true;
+            _blockingErrorCount++;
+            _memberErrorCount++;
          }
 
          return;
@@ -255,6 +270,7 @@ public ref struct ValidationContext
       if (isBlocking)
       {
          _hasBlockingErrors = true;
+         _blockingErrorCount++;
          _memberErrorCount++;
       }
    }

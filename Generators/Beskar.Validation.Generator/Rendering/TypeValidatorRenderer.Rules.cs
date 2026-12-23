@@ -454,7 +454,7 @@ internal sealed partial class TypeValidatorRenderer
 
       if (member.AutoValidateNested)
       {
-         writer.WriteLine("if (!context.ShouldStop)");
+         writer.WriteLine("if (!context.ShouldStopMember)");
          writer.OpenBody();
          writer.WriteLineInterpolated($"global::Beskar.Validation.Helpers.ValidationRuntimeHelpers.ValidateNested(in {valVar}, ref context, \"{displayEsc}\");");
          writer.CloseBody();
@@ -464,7 +464,7 @@ internal sealed partial class TypeValidatorRenderer
 
       for (var i = 0; i < customRules.Length; i++)
       {
-         EmitCustomRuleMethod(ref writer, in customRules[i], valVar);
+         EmitCustomRuleMethod(ref writer, in customRules[i], valVar, isMemberRule: true);
       }
    }
 
@@ -1739,9 +1739,9 @@ internal sealed partial class TypeValidatorRenderer
       writer.WriteLine();
    }
 
-   private void EmitCustomRuleMethod(ref CodeTextWriter writer, in CustomRuleMethodSpec custom, string? valueVar)
+   private void EmitCustomRuleMethod(ref CodeTextWriter writer, in CustomRuleMethodSpec custom, string? valueVar, bool isMemberRule)
    {
-      writer.WriteLine("if (!context.ShouldStop)");
+      writer.WriteLine(isMemberRule ? "if (!context.ShouldStopMember)" : "if (!context.ShouldStop)");
       writer.OpenBody();
       OpenRuleGuards(ref writer, custom.RuleSet, custom.WhenCondition, custom.UnlessCondition);
 

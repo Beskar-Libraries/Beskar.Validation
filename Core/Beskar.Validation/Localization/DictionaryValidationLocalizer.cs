@@ -62,7 +62,9 @@ public sealed class DictionaryValidationLocalizer : IValidationLocalizer
 
          while (!current.IsEmpty)
          {
-            if (lookup.TryGetValue(current, out var exact) && exact.TryGetValue(code, out var match))
+            if (lookup.TryGetValue(current, out var exact)
+               && exact.TryGetValue(code, out var match)
+               && match is not null)
             {
                return match;
             }
@@ -78,7 +80,9 @@ public sealed class DictionaryValidationLocalizer : IValidationLocalizer
          }
       }
 
-      if (_catalog.TryGetValue(_fallbackLanguage, out var fallback) && fallback.TryGetValue(code, out var fallbackMatch))
+      if (_catalog.TryGetValue(_fallbackLanguage, out var fallback)
+         && fallback.TryGetValue(code, out var fallbackMatch)
+         && fallbackMatch is not null)
       {
          return fallbackMatch;
       }
@@ -116,6 +120,15 @@ public sealed class DictionaryValidationLocalizer : IValidationLocalizer
             {
                writer.Write(template[(pos + open)..]);
                break;
+            }
+
+            var innerOpen = template.Slice(tokenStart, closeRel).IndexOf('{');
+
+            if (innerOpen >= 0)
+            {
+               writer.Write(template.Slice(pos + open, innerOpen + 1));
+               pos = tokenStart + innerOpen;
+               continue;
             }
 
             var token = template.Slice(tokenStart, closeRel);

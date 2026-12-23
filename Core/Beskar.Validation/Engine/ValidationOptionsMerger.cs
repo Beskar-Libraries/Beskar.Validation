@@ -13,28 +13,57 @@ internal static class ValidationOptionsMerger
    public static ValidationOptions Merge<T>(in ValidationOptions defaultOptions, in ValidationOptions callOptions)
       where T : IStaticValidatable<T>
    {
-      if (callOptions == default)
+      var merged = Merge(in defaultOptions, in callOptions);
+
+      return !merged.HasExplicitFailureMode && T.DefaultFailureMode != ValidationFailureMode.CollectAll
+         ? merged with { FailureMode = T.DefaultFailureMode }
+         : merged;
+   }
+
+   /// <summary>Merges <paramref name="overrideOptions"/> over <paramref name="baseOptions"/> while preserving explicit opt-outs.</summary>
+   public static ValidationOptions Merge(in ValidationOptions baseOptions, in ValidationOptions overrideOptions)
+   {
+      if (overrideOptions == default)
       {
-         return !defaultOptions.HasExplicitFailureMode
-            && T.DefaultFailureMode != ValidationFailureMode.CollectAll
-            ? defaultOptions with { FailureMode = T.DefaultFailureMode }
-            : defaultOptions;
+         return baseOptions;
       }
 
-      var failureMode = callOptions.HasExplicitFailureMode
-         ? callOptions.FailureMode
-         : (defaultOptions.HasExplicitFailureMode ? defaultOptions.FailureMode : T.DefaultFailureMode);
-
-      return new ValidationOptions
+      var merged = new ValidationOptions
       {
-         FailureMode = failureMode,
-         MaxErrors = callOptions.MaxErrors > 0 ? callOptions.MaxErrors : defaultOptions.MaxErrors,
-         MaxDepth = callOptions.MaxDepth > 0 ? callOptions.MaxDepth : defaultOptions.MaxDepth,
-         RuleSet = callOptions.RuleSet ?? defaultOptions.RuleSet,
-         Language = string.IsNullOrWhiteSpace(callOptions.Language) ? defaultOptions.Language : callOptions.Language,
-         TimeProvider = callOptions.TimeProvider ?? defaultOptions.TimeProvider,
-         IncludeAttemptedValues = callOptions.IncludeAttemptedValues || defaultOptions.IncludeAttemptedValues,
-         TreatWarningsAsErrors = callOptions.TreatWarningsAsErrors || defaultOptions.TreatWarningsAsErrors
+         MaxErrors = overrideOptions.MaxErrors > 0 ? overrideOptions.MaxErrors : baseOptions.MaxErrors,
+         MaxDepth = overrideOptions.MaxDepth > 0 ? overrideOptions.MaxDepth : baseOptions.MaxDepth,
+         RuleSet = overrideOptions.RuleSet ?? baseOptions.RuleSet,
+         Language = string.IsNullOrWhiteSpace(overrideOptions.Language) ? baseOptions.Language : overrideOptions.Language,
+         TimeProvider = overrideOptions.TimeProvider ?? baseOptions.TimeProvider
       };
+
+      if (overrideOptions.HasExplicitFailureMode)
+      {
+         merged = merged with { FailureMode = overrideOptions.FailureMode };
+      }
+      else if (baseOptions.HasExplicitFailureMode)
+      {
+         merged = merged with { FailureMode = baseOptions.FailureMode };
+      }
+
+      if (overrideOptions.HasExplicitIncludeAttemptedValues)
+      {
+         merged = merged with { IncludeAttemptedValues = overrideOptions.IncludeAttemptedValues };
+      }
+      else if (baseOptions.HasExplicitIncludeAttemptedValues)
+      {
+         merged = merged with { IncludeAttemptedValues = baseOptions.IncludeAttemptedValues };
+      }
+
+      if (overrideOptions.HasExplicitTreatWarningsAsErrors)
+      {
+         merged = merged with { TreatWarningsAsErrors = overrideOptions.TreatWarningsAsErrors };
+      }
+      else if (baseOptions.HasExplicitTreatWarningsAsErrors)
+      {
+         merged = merged with { TreatWarningsAsErrors = baseOptions.TreatWarningsAsErrors };
+      }
+
+      return merged;
    }
 }

@@ -216,7 +216,7 @@ internal sealed partial class TypeValidatorRenderer(SourceProductionContext cont
 
       for (var i = 0; i < typeCustoms.Length; i++)
       {
-         EmitCustomRuleMethod(ref writer, in typeCustoms[i], null);
+         EmitCustomRuleMethod(ref writer, in typeCustoms[i], null, isMemberRule: false);
       }
 
       if (Spec.ImplementsCustomValidatable)

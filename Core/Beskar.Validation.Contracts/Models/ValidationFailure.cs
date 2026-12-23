@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -11,11 +12,13 @@ namespace Beskar.Validation.Contracts.Models;
 public sealed class ValidationFailure
 {
    private readonly ValidationError[] _errors;
+   private readonly ReadOnlyCollection<ValidationError> _readOnlyErrors;
 
    /// <summary>Initializes a new <see cref="ValidationFailure"/> from a copied span of findings.</summary>
    public ValidationFailure(ReadOnlySpan<ValidationError> errors, bool isTruncated = false, bool warningsPromotedToErrors = false)
    {
       _errors = errors.Length == 0 ? [] : errors.ToArray();
+      _readOnlyErrors = _errors.Length == 0 ? ReadOnlyCollection<ValidationError>.Empty : Array.AsReadOnly(_errors);
       IsTruncated = isTruncated;
       WarningsPromotedToErrors = warningsPromotedToErrors;
    }
@@ -24,12 +27,13 @@ public sealed class ValidationFailure
    public ValidationFailure(in ValidationError error)
    {
       _errors = [error];
+      _readOnlyErrors = Array.AsReadOnly(_errors);
       IsTruncated = false;
       WarningsPromotedToErrors = false;
    }
 
    /// <summary>All recorded findings as a read-only list.</summary>
-   public IReadOnlyList<ValidationError> Errors => _errors;
+   public IReadOnlyList<ValidationError> Errors => _readOnlyErrors;
 
    /// <summary>All recorded findings as a read-only span.</summary>
    public ReadOnlySpan<ValidationError> AsSpan()
@@ -113,7 +117,7 @@ public sealed class ValidationFailure
          return "Validation failed.";
       }
 
-      if (_errors.Length == 1)
+      if (_errors.Length == 1 && !IsTruncated)
       {
          var single = _errors[0];
          return string.IsNullOrEmpty(single.PropertyPath)
