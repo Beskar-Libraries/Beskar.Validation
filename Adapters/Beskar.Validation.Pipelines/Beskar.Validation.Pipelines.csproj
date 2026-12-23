@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <Title>Beskar.Validation.Pipelines</Title>
+      <Description>Compile-time conditional pre-handler Beskar.Validation stages for Beskar.Pipelines with zero-allocation happy-path validation and RFC 7807 failure capture.</Description>
+      <IsPackable>true</IsPackable>
+      <GenerateDocumentationFile>true</GenerateDocumentationFile>
+      <IsAotCompatible>true</IsAotCompatible>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\Core\Beskar.Validation.Contracts\Beskar.Validation.Contracts.csproj" />
+      <ProjectReference Include="..\..\Core\Beskar.Validation\Beskar.Validation.csproj" PrivateAssets="none" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Pipelines.Contracts" />
+   </ItemGroup>
+
+</Project>

@@ -1,0 +1,42 @@
+<Solution>
+   <Folder Name="/Additional Files/">
+      <File Path=".editorconfig" />
+      <File Path=".gitattributes" />
+      <File Path=".gitignore" />
+      <File Path="CODE_OF_CONDUCT.md" />
+      <File Path="CodeStyle.md" />
+      <File Path="CONTRIBUTING.md" />
+      <File Path="Directory.Build.props" />
+      <File Path="Directory.Packages.props" />
+      <File Path="global.json" />
+      <File Path="LICENSE.md" />
+      <File Path="NuGet.Config" />
+      <File Path="README.md" />
+      <File Path="SECURITY.md" />
+   </Folder>
+   <Folder Name="/Core/">
+      <Project Path="Core/Beskar.Validation.Contracts/Beskar.Validation.Contracts.csproj" />
+      <Project Path="Core/Beskar.Validation/Beskar.Validation.csproj" />
+   </Folder>
+   <Folder Name="/Generators/">
+      <Project Path="Generators/Beskar.Validation.Generator/Beskar.Validation.Generator.csproj" />
+   </Folder>
+   <Folder Name="/Adapters/">
+      <Project Path="Adapters/Beskar.Validation.Pipelines/Beskar.Validation.Pipelines.csproj" />
+      <Project Path="Adapters/Beskar.Validation.AspNetCore/Beskar.Validation.AspNetCore.csproj" />
+   </Folder>
+   <Folder Name="/Examples/">
+      <Project Path="Examples/Beskar.Validation.Example.Core/Beskar.Validation.Example.Core.csproj" />
+      <Project Path="Examples/Beskar.Validation.Example.Pipelines/Beskar.Validation.Example.Pipelines.csproj" />
+      <Project Path="Examples/Beskar.Validation.Example.AspNetCore/Beskar.Validation.Example.AspNetCore.csproj" />
+   </Folder>
+   <Folder Name="/Benchmarks/">
+      <Project Path="Benchmarks/Beskar.Validation.Benchmarks/Beskar.Validation.Benchmarks.csproj" />
+   </Folder>
+   <Folder Name="/Tests/">
+      <Project Path="Tests/Beskar.Validation.Tests/Beskar.Validation.Tests.csproj" />
+      <Project Path="Tests/Beskar.Validation.Generator.Tests/Beskar.Validation.Generator.Tests.csproj" />
+      <Project Path="Tests/Beskar.Validation.Pipelines.Tests/Beskar.Validation.Pipelines.Tests.csproj" />
+      <Project Path="Tests/Beskar.Validation.AspNetCore.Tests/Beskar.Validation.AspNetCore.Tests.csproj" />
+   </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+   <PropertyGroup>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\Core\Beskar.Validation.Contracts\Beskar.Validation.Contracts.csproj" />
+      <ProjectReference Include="..\..\Core\Beskar.Validation\Beskar.Validation.csproj" />
+      <ProjectReference Include="..\..\Adapters\Beskar.Validation.AspNetCore\Beskar.Validation.AspNetCore.csproj" />
+      <ProjectReference Include="..\..\Generators\Beskar.Validation.Generator\Beskar.Validation.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Memory" />
+   </ItemGroup>
+
+</Project>

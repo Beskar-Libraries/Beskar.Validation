@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <Title>Beskar.Validation.Contracts</Title>
+      <Description>Zero-reflection validation contracts, declarative attributes, Patch&lt;T&gt; and Optional&lt;T&gt; tri-state models, RFC 7807 / RFC 9457 Problem Details, and enums for Beskar.Validation.</Description>
+      <IsPackable>true</IsPackable>
+      <GenerateDocumentationFile>true</GenerateDocumentationFile>
+      <IsAotCompatible>true</IsAotCompatible>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Memory" />
+      <PackageReference Include="Beskar.Memory.Code.EnumGenerator" PrivateAssets="analyzers;build;buildTransitive" />
+   </ItemGroup>
+
+</Project>
