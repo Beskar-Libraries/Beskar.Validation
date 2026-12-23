@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <OutputType>Exe</OutputType>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation.Contracts\Beskar.Validation.Contracts.csproj" />
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation\Beskar.Validation.csproj" />
+      <ProjectReference Include="..\..\..\..\Adapters\Beskar.Validation.Pipelines\Beskar.Validation.Pipelines.csproj" />
+      <ProjectReference Include="..\..\..\..\Generators\Beskar.Validation.Generator\Beskar.Validation.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+      <ProjectReference Include="..\Beskar.Validation.Example.PipelinesMulti.Shared\Beskar.Validation.Example.PipelinesMulti.Shared.csproj" />
+      <ProjectReference Include="..\Beskar.Validation.Example.PipelinesMulti.Orders\Beskar.Validation.Example.PipelinesMulti.Orders.csproj" />
+      <ProjectReference Include="..\Beskar.Validation.Example.PipelinesMulti.Billing\Beskar.Validation.Example.PipelinesMulti.Billing.csproj" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Memory" />
+      <PackageReference Include="Beskar.Pipelines" />
+      <PackageReference Include="Beskar.Pipelines.Contracts" />
+      <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+   </ItemGroup>
+
+</Project>

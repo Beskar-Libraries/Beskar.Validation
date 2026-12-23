@@ -30,6 +30,17 @@
       <Project Path="Examples/Beskar.Validation.Example.Pipelines/Beskar.Validation.Example.Pipelines.csproj" />
       <Project Path="Examples/Beskar.Validation.Example.AspNetCore/Beskar.Validation.Example.AspNetCore.csproj" />
    </Folder>
+   <Folder Name="/Examples/MultiAssembly/Core/">
+      <Project Path="Examples/MultiAssembly/Core/Beskar.Validation.Example.MultiAssembly.Shared/Beskar.Validation.Example.MultiAssembly.Shared.csproj" />
+      <Project Path="Examples/MultiAssembly/Core/Beskar.Validation.Example.MultiAssembly.Catalog/Beskar.Validation.Example.MultiAssembly.Catalog.csproj" />
+      <Project Path="Examples/MultiAssembly/Core/Beskar.Validation.Example.MultiAssembly.Host/Beskar.Validation.Example.MultiAssembly.Host.csproj" />
+   </Folder>
+   <Folder Name="/Examples/MultiAssembly/Pipelines/">
+      <Project Path="Examples/MultiAssembly/Pipelines/Beskar.Validation.Example.PipelinesMulti.Shared/Beskar.Validation.Example.PipelinesMulti.Shared.csproj" />
+      <Project Path="Examples/MultiAssembly/Pipelines/Beskar.Validation.Example.PipelinesMulti.Orders/Beskar.Validation.Example.PipelinesMulti.Orders.csproj" />
+      <Project Path="Examples/MultiAssembly/Pipelines/Beskar.Validation.Example.PipelinesMulti.Billing/Beskar.Validation.Example.PipelinesMulti.Billing.csproj" />
+      <Project Path="Examples/MultiAssembly/Pipelines/Beskar.Validation.Example.PipelinesMulti.Host/Beskar.Validation.Example.PipelinesMulti.Host.csproj" />
+   </Folder>
    <Folder Name="/Benchmarks/">
       <Project Path="Benchmarks/Beskar.Validation.Benchmarks/Beskar.Validation.Benchmarks.csproj" />
    </Folder>

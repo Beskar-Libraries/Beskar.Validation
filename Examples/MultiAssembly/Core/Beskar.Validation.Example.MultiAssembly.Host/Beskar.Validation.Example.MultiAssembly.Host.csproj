@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <OutputType>Exe</OutputType>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation.Contracts\Beskar.Validation.Contracts.csproj" />
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation\Beskar.Validation.csproj" />
+      <ProjectReference Include="..\..\..\..\Generators\Beskar.Validation.Generator\Beskar.Validation.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+      <ProjectReference Include="..\Beskar.Validation.Example.MultiAssembly.Shared\Beskar.Validation.Example.MultiAssembly.Shared.csproj" />
+      <ProjectReference Include="..\Beskar.Validation.Example.MultiAssembly.Catalog\Beskar.Validation.Example.MultiAssembly.Catalog.csproj" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Memory" />
+      <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+   </ItemGroup>
+
+</Project>

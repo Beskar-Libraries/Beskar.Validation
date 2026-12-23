@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <AssemblyName>Catalog.Module</AssemblyName>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation.Contracts\Beskar.Validation.Contracts.csproj" />
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation\Beskar.Validation.csproj" />
+      <ProjectReference Include="..\..\..\..\Generators\Beskar.Validation.Generator\Beskar.Validation.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+      <ProjectReference Include="..\Beskar.Validation.Example.MultiAssembly.Shared\Beskar.Validation.Example.MultiAssembly.Shared.csproj" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Memory" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <InternalsVisibleTo Include="Beskar.Validation.Example.MultiAssembly.Host" />
+   </ItemGroup>
+
+</Project>

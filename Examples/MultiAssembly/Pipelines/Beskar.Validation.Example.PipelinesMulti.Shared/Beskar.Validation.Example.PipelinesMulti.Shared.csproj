@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <PropertyGroup>
+      <AssemblyName>Commerce.Shared</AssemblyName>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation.Contracts\Beskar.Validation.Contracts.csproj" />
+      <ProjectReference Include="..\..\..\..\Core\Beskar.Validation\Beskar.Validation.csproj" />
+      <ProjectReference Include="..\..\..\..\Generators\Beskar.Validation.Generator\Beskar.Validation.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="Beskar.Memory" />
+      <PackageReference Include="Beskar.Memory.Code.TypeIdGenerator" />
+      <PackageReference Include="Beskar.Pipelines.Contracts" />
+   </ItemGroup>
+
+</Project>
