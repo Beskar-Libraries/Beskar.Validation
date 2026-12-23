@@ -3,7 +3,7 @@
 </p>
 <p align="center">
    Fast, <code>.NET 11</code> native, compile-time source-generated input &amp; domain validation engine.<br/>
-   Built for modern <code>C#</code> with 92 declarative attributes, zero-allocation happy-path execution, tri-state <code>Patch&lt;T&gt;</code> &amp; <code>Optional&lt;T&gt;</code> PATCH semantics, pooled RFC 7807 / RFC 9457 streaming JSON, <code>IOptions&lt;T&gt;</code> validation, native <code>Beskar.Memory</code> (<code>[TypeSafeId]</code>, <code>[FastEnum]</code>, <code>Result&lt;T, E&gt;</code>), and optional <code>Beskar.Pipelines</code> &amp; ASP.NET Core adapters.<br/>
+   Built for modern <code>C#</code> with 92 declarative attributes, zero-allocation happy-path execution, tri-state <code>Patch&lt;T&gt;</code> &amp; <code>Optional&lt;T&gt;</code> PATCH semantics, pooled RFC 7807 / RFC 9457 streaming JSON, <code>IOptions&lt;T&gt;</code> validation, native <code>Beskar.Memory</code> (<code>[TypeSafeId]</code>, <code>[FastEnum]</code>, <code>Result&lt;T, E&gt;</code>), and optional <code>Beskar.Pipelines</code>, <code>Beskar.Localization</code> &amp; ASP.NET Core adapters.<br/>
    Zero reflection and NativeAOT-ready from flat DTOs to multi-assembly modular monoliths.<br/><br/>
    <a href="#about">About</a>
    ·
@@ -38,7 +38,7 @@
 - **Fast**: `45 ns` (`0 B`) flat DTO validation (**12.7x faster** than `DataAnnotations` at `574 ns` / `2,312 B`), `21 ns` (`0 B`) tri-state `Patch<T>`, `176 ns` (`0 B`) deep nested graphs with 5 collection items + `[TypeSafeId]` + `[FastEnum]` + `[UniqueItems]`, `526 ns` (`0 B`) full invalid validation + streaming RFC 7807 / RFC 9457 JSON, and `422 ns` (`0 B`) end-to-end `Beskar.Pipelines` dispatch.
 - **Compile-time validated**: `Beskar.Validation.Generator` emits `IStaticValidatable<T>` implementations, compiled `[Pattern]` regexes with ReDoS timeouts, closed-generic NativeAOT DI registrations, and tri-state `System.Text.Json` converters, while catching misconfigured rules at compile time via diagnostics **`BV0001`-`BV0014`**.
 - **Enterprise-grade rule catalog**: 92 attributes spanning presence, `Patch<T>`/`Optional<T>`, length (`Utf16Chars`/`Utf8Bytes`/`UnicodeRunes`), numeric/decimal precision & step, SSRF-hardened URL/IP, linear-time email/hostname/phone, Luhn credit card, ISO 13616 IBAN, ISO 3166/4217/BCP-47, temporal/age (`TimeProvider`-driven), cross-field comparisons/groups, nested objects/collections/dictionaries, and custom rules.
-- **Native Beskar ecosystem fit**: First-class support for `[TypeSafeId]`, `[FastEnum]`, and `Result<T, E>` / `VoidResult<E>` from `Beskar.Memory`, plus optional compile-time `Beskar.Validation.Pipelines` stages and zero-reflection `Beskar.Validation.AspNetCore` filters and streaming writers.
+- **Native Beskar ecosystem fit**: First-class support for `[TypeSafeId]`, `[FastEnum]`, and `Result<T, E>` / `VoidResult<E>` from `Beskar.Memory`, plus optional adapters for `Beskar.Pipelines`, `Beskar.Localization` (CLDR plurals, JSON/PO catalogs, per-tenant overrides), and ASP.NET Core.
 
 ---
 
@@ -50,6 +50,7 @@
 | **Beskar.Validation.Contracts** | Lightweight zero-reflection contracts: all 92 declarative attributes, `IStaticValidatable<T>`, `IValidator<T>`, `IAsyncValidator<T>`, `Patch<T>`, `Optional<T>`, `ValidationContext`, `PooledValidationResult`, `ValidationFailure`, and RFC 7807 / RFC 9457 `ValidationProblemDetails`. | [![NuGet Version](https://img.shields.io/nuget/v/Beskar.Validation.Contracts.svg)](https://www.nuget.org/packages/Beskar.Validation.Contracts/) |
 | **Beskar.Validation.Pipelines** | Compile-time conditional pre-handler stages (`BeskarValidationStage` at order `315` and `BeskarAsyncValidationStage` at order `316`) for `Beskar.Pipelines`, with `SuppressRetry` and `PipelineContext` failure capture. | [![NuGet Version](https://img.shields.io/nuget/v/Beskar.Validation.Pipelines.svg)](https://www.nuget.org/packages/Beskar.Validation.Pipelines/) |
 | **Beskar.Validation.AspNetCore** | Zero-reflection HTTP edge adapter: Minimal API `.WithBeskarValidation<T>()` endpoint/group filters, `HttpContext.TryReadAndValidateJsonAsync<T>()`, pooled RFC 7807 / RFC 9457 `PipeWriter` streaming, `ValidationResults.Problem(...)`, and RFC 9110 `Accept-Language` negotiation. | [![NuGet Version](https://img.shields.io/nuget/v/Beskar.Validation.AspNetCore.svg)](https://www.nuget.org/packages/Beskar.Validation.AspNetCore/) |
+| **Beskar.Validation.Localization** | `Beskar.Localization` adapter bridging `IValidationLocalizer` to compile-time JSON/PO catalogs, CLDR TR35 plurals, localized field display names, ambient locale context, pseudo-locales, and per-tenant runtime overrides. | [![NuGet Version](https://img.shields.io/nuget/v/Beskar.Validation.Localization.svg)](https://www.nuget.org/packages/Beskar.Validation.Localization/) |
 
 ---
 
@@ -196,6 +197,7 @@ Runnable end-to-end samples live in [`Examples/`](https://github.com/Beskar-Libr
 - [**Core**](https://github.com/Beskar-Libraries/Beskar.Validation/tree/main/Examples/Beskar.Validation.Example.Core): `[TypeSafeId]`, `[FastEnum]`, nested objects, collection rules, `ValidateToResult()`, localized German RFC 7807 / RFC 9457 JSON, `Patch<T>` tri-state JSON deserialization, and `IOptions<T>.ValidateBeskar()`.
 - [**Pipelines**](https://github.com/Beskar-Libraries/Beskar.Validation/tree/main/Examples/Beskar.Validation.Example.Pipelines): `TransferFundsCommand` (`[ValidTypeSafeId]`, `[Iban]`, `[NotEqualToProperty]`, `[Range]`, `[PrecisionScale]`, `[IsoCurrencyCode]`) running through `Beskar.Pipelines` with zero-allocation pre-handler validation.
 - [**ASP.NET Core**](https://github.com/Beskar-Libraries/Beskar.Validation/tree/main/Examples/Beskar.Validation.Example.AspNetCore): NativeAOT-ready `WebApplication.CreateSlimBuilder` server demonstrating `.WithBeskarValidation<T>()` endpoint filters and `HttpContext.TryReadAndValidateJsonAsync<T>()` for `POST` and tri-state `PATCH` endpoints.
+- [**Beskar.Localization**](https://github.com/Beskar-Libraries/Beskar.Validation/tree/main/Examples/Beskar.Validation.Example.Localization): Compile-time JSON catalogs (`en`, `de`, `pl`), CLDR 4-form Polish plurals, localized field display names, ambient `ILocalizationContextAccessor` per-tenant overrides, and `qps-ploc` pseudo-localization.
 - [**Multi-Assembly Core**](https://github.com/Beskar-Libraries/Beskar.Validation/tree/main/Examples/MultiAssembly/Core): Three-project solution (`Shared.Domain`, `Catalog.Module`, `Host`) proving cross-assembly `[Validate]` base-class inheritance, 3-layer nested graphs, `[InternalsVisibleTo]` zero-collision disambiguation, and cross-assembly `Patch<T>` JSON converter composition.
 - [**Multi-Assembly Pipelines**](https://github.com/Beskar-Libraries/Beskar.Validation/tree/main/Examples/MultiAssembly/Pipelines): Four-project modular monolith (`Commerce.Shared`, `Commerce.Orders`, `Commerce.Billing`, `Host`) demonstrating sync (`315`) and async (`316`, DI-backed `IAsyncCustomValidatable`) validation stages across encapsulated `internal` module handlers and cross-assembly event fan-out.
 
@@ -213,6 +215,7 @@ Detailed reference guides live in [`Documentation/`](https://github.com/Beskar-L
 - **Adapter Guides**
   - [Beskar.Pipelines (`Beskar.Validation.Pipelines`)](https://github.com/Beskar-Libraries/Beskar.Validation/blob/main/Documentation/Adapters/Pipelines.md)
   - [ASP.NET Core (`Beskar.Validation.AspNetCore`)](https://github.com/Beskar-Libraries/Beskar.Validation/blob/main/Documentation/Adapters/AspNetCore.md)
+  - [Beskar.Localization (`Beskar.Validation.Localization`)](https://github.com/Beskar-Libraries/Beskar.Validation/blob/main/Documentation/Adapters/Localization.md)
 
 ---
 

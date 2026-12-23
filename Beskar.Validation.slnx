@@ -25,6 +25,7 @@
    </Folder>
    <Folder Name="/Documentation/Adapters/">
       <File Path="Documentation/Adapters/AspNetCore.md" />
+      <File Path="Documentation/Adapters/Localization.md" />
       <File Path="Documentation/Adapters/Pipelines.md" />
    </Folder>
    <Folder Name="/Core/">
@@ -37,11 +38,13 @@
    <Folder Name="/Adapters/">
       <Project Path="Adapters/Beskar.Validation.Pipelines/Beskar.Validation.Pipelines.csproj" />
       <Project Path="Adapters/Beskar.Validation.AspNetCore/Beskar.Validation.AspNetCore.csproj" />
+      <Project Path="Adapters/Beskar.Validation.Localization/Beskar.Validation.Localization.csproj" />
    </Folder>
    <Folder Name="/Examples/">
       <Project Path="Examples/Beskar.Validation.Example.Core/Beskar.Validation.Example.Core.csproj" />
       <Project Path="Examples/Beskar.Validation.Example.Pipelines/Beskar.Validation.Example.Pipelines.csproj" />
       <Project Path="Examples/Beskar.Validation.Example.AspNetCore/Beskar.Validation.Example.AspNetCore.csproj" />
+      <Project Path="Examples/Beskar.Validation.Example.Localization/Beskar.Validation.Example.Localization.csproj" />
    </Folder>
    <Folder Name="/Examples/MultiAssembly/Core/">
       <Project Path="Examples/MultiAssembly/Core/Beskar.Validation.Example.MultiAssembly.Shared/Beskar.Validation.Example.MultiAssembly.Shared.csproj" />
@@ -62,5 +65,6 @@
       <Project Path="Tests/Beskar.Validation.Generator.Tests/Beskar.Validation.Generator.Tests.csproj" />
       <Project Path="Tests/Beskar.Validation.Pipelines.Tests/Beskar.Validation.Pipelines.Tests.csproj" />
       <Project Path="Tests/Beskar.Validation.AspNetCore.Tests/Beskar.Validation.AspNetCore.Tests.csproj" />
+      <Project Path="Tests/Beskar.Validation.Localization.Tests/Beskar.Validation.Localization.Tests.csproj" />
    </Folder>
 </Solution>

@@ -90,7 +90,7 @@ public sealed class AsyncValidationContext
       var leafName = lastDot >= 0 && lastDot + 1 < path.Length ? path[(lastDot + 1)..] : path;
       var finalMessage = _localizer is not null
          ? _localizer.Format(
-            _options.EffectiveLanguage,
+            _options.Language ?? string.Empty,
             code,
             defaultMessage,
             new ValidationMessageArgs(path, leafName)) ?? defaultMessage

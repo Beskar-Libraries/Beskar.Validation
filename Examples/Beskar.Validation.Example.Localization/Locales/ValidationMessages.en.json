@@ -1,0 +1,17 @@
+{
+  "validation": {
+    "required": "{Property} is required.",
+    "email": "{Property} must be a valid email address.",
+    "min_length": "{Property} must have at least {Min, plural, one{# character} other{# characters}}.",
+    "range": "{Property} must be between {Min} and {Max}.",
+    "min_age": "{Property} requires an age of at least {Min, plural, one{# year} other{# years}}.",
+    "fields": {
+      "Email": "Email address",
+      "Tag": "Tag",
+      "DisplayName": "Display name",
+      "WorkspaceSlug": "Workspace slug",
+      "SeatCount": "Seat count",
+      "BirthDate": "Date of birth"
+    }
+  }
+}

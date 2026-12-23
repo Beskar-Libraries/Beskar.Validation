@@ -5,6 +5,8 @@
    </PropertyGroup>
    <ItemGroup>
       <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+      <PackageVersion Include="Beskar.Localization" Version="11.0.0" />
+      <PackageVersion Include="Beskar.Localization.Contracts" Version="11.0.0" />
       <PackageVersion Include="Beskar.Memory" Version="11.0.0" />
       <PackageVersion Include="Beskar.Memory.Code.EnumGenerator" Version="10.0.1" />
       <PackageVersion Include="Beskar.Memory.Code.TypeIdGenerator" Version="10.0.1" />

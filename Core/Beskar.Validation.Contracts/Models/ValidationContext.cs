@@ -193,7 +193,7 @@ public ref struct ValidationContext
       var fullPath = MaterializePath(propertyName);
       var finalMessage = _localizer is not null
          ? _localizer.Format(
-            _options.EffectiveLanguage,
+            _options.Language ?? string.Empty,
             code,
             defaultMessage,
             new ValidationMessageArgs(fullPath, propertyName, min, max, target, extra)) ?? defaultMessage

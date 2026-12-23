@@ -1,0 +1,17 @@
+{
+  "validation": {
+    "required": "Pole {Property} jest wymagane.",
+    "email": "Pole {Property} musi byc poprawnym adresem e-mail.",
+    "min_length": "Pole {Property} musi miec co najmniej {Min, plural, one{# znak} few{# znaki} many{# znakow} other{# znaku}}.",
+    "range": "Pole {Property} musi zawierac sie miedzy {Min} a {Max}.",
+    "min_age": "Pole {Property} wymaga wieku co najmniej {Min, plural, one{# rok} few{# lata} many{# lat} other{# roku}}.",
+    "fields": {
+      "Email": "Adres e-mail",
+      "Tag": "Etykieta",
+      "DisplayName": "Nazwa wyswietlana",
+      "WorkspaceSlug": "Identyfikator obszaru",
+      "SeatCount": "Liczba miejsc",
+      "BirthDate": "Data urodzenia"
+    }
+  }
+}

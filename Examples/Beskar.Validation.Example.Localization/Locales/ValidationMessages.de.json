@@ -1,0 +1,17 @@
+{
+  "validation": {
+    "required": "{Property} ist ein Pflichtfeld.",
+    "email": "{Property} muss eine gueltige E-Mail-Adresse sein.",
+    "min_length": "{Property} muss mindestens {Min, plural, one{# Zeichen} other{# Zeichen}} lang sein.",
+    "range": "{Property} muss zwischen {Min} und {Max} liegen.",
+    "min_age": "{Property} erfordert ein Mindestalter von {Min, plural, one{# Jahr} other{# Jahren}}.",
+    "fields": {
+      "Email": "E-Mail-Adresse",
+      "Tag": "Kurzcode",
+      "DisplayName": "Anzeigename",
+      "WorkspaceSlug": "Arbeitsbereich",
+      "SeatCount": "Sitzplatzanzahl",
+      "BirthDate": "Geburtsdatum"
+    }
+  }
+}
