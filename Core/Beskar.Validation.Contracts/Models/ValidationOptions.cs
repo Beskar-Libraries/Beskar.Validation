@@ -1,0 +1,72 @@
+using Beskar.Validation.Contracts.Enums;
+
+namespace Beskar.Validation.Contracts.Models;
+
+/// <summary>
+/// Per-call configuration controlling failure mode, bounds, rule sets, localization, and clock injection.
+/// </summary>
+public readonly record struct ValidationOptions
+{
+   /// <summary>Default maximum number of errors collected per validation pass.</summary>
+   public const int DefaultMaxErrors = 64;
+
+   /// <summary>Default maximum nested object and collection recursion depth.</summary>
+   public const int DefaultMaxDepth = 32;
+
+   private readonly ValidationFailureMode _failureMode;
+   private readonly bool _hasExplicitFailureMode;
+
+   /// <summary>Shared default validation options.</summary>
+   public static ValidationOptions Default => new()
+   {
+      MaxErrors = DefaultMaxErrors,
+      MaxDepth = DefaultMaxDepth
+   };
+
+   /// <summary>Controls whether validation collects all errors, fails fast globally, or fails fast per member.</summary>
+   public ValidationFailureMode FailureMode
+   {
+      get => _failureMode;
+      init
+      {
+         _failureMode = value;
+         _hasExplicitFailureMode = true;
+      }
+   }
+
+   /// <summary>Whether <see cref="FailureMode"/> was explicitly configured by the caller.</summary>
+   public bool HasExplicitFailureMode => _hasExplicitFailureMode;
+
+   /// <summary>Maximum number of recorded findings before truncation (defaults to 64 when 0 or negative).</summary>
+   public int MaxErrors { get; init; }
+
+   /// <summary>Maximum nested object and collection depth before emitting <c>validation.max_depth</c> (defaults to 32 when 0 or negative).</summary>
+   public int MaxDepth { get; init; }
+
+   /// <summary>Optional active rule set filter; when null or empty, only default rules run unless explicitly matched.</summary>
+   public string? RuleSet { get; init; }
+
+   /// <summary>BCP-47 language code passed to <c>IValidationLocalizer</c> (defaults to <c>"en"</c>).</summary>
+   public string? Language { get; init; }
+
+   /// <summary>Deterministic clock used by temporal validation rules (defaults to <see cref="System.TimeProvider.System"/>).</summary>
+   public TimeProvider? TimeProvider { get; init; }
+
+   /// <summary>When <see langword="true"/>, records non-sensitive attempted values on errors; defaults to <see langword="false"/> to prevent PII leakage.</summary>
+   public bool IncludeAttemptedValues { get; init; }
+
+   /// <summary>When <see langword="true"/>, treats <see cref="ValidationSeverity.Warning"/> findings as blocking errors.</summary>
+   public bool TreatWarningsAsErrors { get; init; }
+
+   /// <summary>Gets the effective bounded maximum error count.</summary>
+   public int EffectiveMaxErrors => MaxErrors > 0 ? MaxErrors : DefaultMaxErrors;
+
+   /// <summary>Gets the effective bounded maximum nesting depth.</summary>
+   public int EffectiveMaxDepth => MaxDepth > 0 ? MaxDepth : DefaultMaxDepth;
+
+   /// <summary>Gets the effective language code.</summary>
+   public string EffectiveLanguage => string.IsNullOrWhiteSpace(Language) ? "en" : Language;
+
+   /// <summary>Gets the effective <see cref="System.TimeProvider"/>.</summary>
+   public TimeProvider EffectiveTimeProvider => TimeProvider ?? TimeProvider.System;
+}
