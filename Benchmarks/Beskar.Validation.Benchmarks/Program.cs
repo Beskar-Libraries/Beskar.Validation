@@ -1,1 +1,4 @@
-Console.WriteLine("Beskar.Validation.Benchmarks placeholder");
+using BenchmarkDotNet.Running;
+using Beskar.Validation.Benchmarks;
+
+BenchmarkRunner.Run<ValidationBenchmarks>(args: args);
