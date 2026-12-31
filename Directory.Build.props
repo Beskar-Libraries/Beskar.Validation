@@ -13,7 +13,7 @@
    <PropertyGroup>
       <Authors>Marvin Drude</Authors>
       <Copyright>Copyright (c) Marvin Drude</Copyright>
-      <PackageLicenseExpression>MIT</PackageLicenseExpression>
+      <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
       <PackageTags>Validation SourceGenerator Roslyn Performance LowAllocation ZeroAllocation AOT Patch Optional RFC7807 RFC9457 AspNetCore Pipelines Localization Options TypeSafeId FastEnum</PackageTags>
       <PackageProjectUrl>https://github.com/Beskar-Libraries/Beskar.Validation</PackageProjectUrl>
       <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -35,6 +35,7 @@
    <ItemGroup Condition="'$(IsPackable)' == 'true'">
       <None Include="$(MSBuildThisFileDirectory)Resources/logo_small.png" Pack="true" PackagePath="\" Visible="false" Condition="Exists('$(MSBuildThisFileDirectory)Resources/logo_small.png')" />
       <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+      <None Include="$(MSBuildThisFileDirectory)LICENSE.md" Pack="true" PackagePath="\" Visible="false" />
    </ItemGroup>
 
    <ItemGroup Condition="'$(IsPackable)' == 'true'">

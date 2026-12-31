@@ -30,7 +30,7 @@
 ![Code Poetry](https://img.shields.io/badge/code-is_poetry-orange)
 ![Issues](https://img.shields.io/github/issues/Beskar-Libraries/Beskar.Validation)
 ![Repo Size](https://img.shields.io/github/repo-size/Beskar-Libraries/Beskar.Validation.svg)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://raw.githubusercontent.com/Beskar-Libraries/Beskar.Validation/main/LICENSE.md)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/Beskar-Libraries/Beskar.Validation/blob/main/LICENSE.md)
 
 ## About
 
@@ -259,6 +259,6 @@ Engineered for stack-allocated `[InlineArray(16)]` path traversal, lazily rented
 
 ## License
 
-Beskar.Validation is free and open-source software licensed under the [MIT License](https://github.com/Beskar-Libraries/Beskar.Validation/blob/main/LICENSE.md).
+Beskar.Validation is free, source-available software licensed under the [MIT + No Capture License (MITNC-1.1)](https://github.com/Beskar-Libraries/Beskar.Validation/blob/main/LICENSE.md).
 
-Disclaimer: Beskar.Validation is an independent, free, open-source software project and is not affiliated with, endorsed by, or sponsored by The Walt Disney Company or Lucasfilm Ltd.
+Disclaimer: Beskar.Validation is an independent, free, source-available software project and is not affiliated with, endorsed by, or sponsored by The Walt Disney Company or Lucasfilm Ltd.
